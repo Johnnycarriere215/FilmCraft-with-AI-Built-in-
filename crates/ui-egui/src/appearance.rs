@@ -483,7 +483,12 @@ fn seed_change(prefs: &AppearancePrefs) -> SelectionChange {
 /// The root values `app`'s window installs each frame ([`root_env`] of the suite's accepted selection and the
 /// saved highlight), before its scale and library theme.
 pub fn app_root_env(app: &FilmcraftApp, system: &SystemState) -> RootEnv {
-    root_env(app.theme.accepted(), system, &app.session.prefs.appearance.highlight_color)
+    let root = root_env(app.theme.accepted(), system, &app.session.prefs.appearance.highlight_color);
+    // The desktop theme wins: the app's colours come from the Omarchy theme in use.
+    match crate::omarchy::theme() {
+        Some(def) => root.library_theme(std::sync::Arc::new(def)),
+        None => root,
+    }
 }
 
 /// The suite selection of the default appearance prefs, motion following the system: what Settings ▸ Appearance's

@@ -219,8 +219,21 @@ fn needs_project(name: &str) -> String {
 /// show disabled and say why, and Progress shows only while a job runs.
 fn quick_actions(app: &mut FilmcraftApp, ui: &mut egui::Ui, project_open: bool) {
     let tip = |name: &str| if project_open { name.to_string() } else { needs_project(name) };
+    // The Agent button: the Terminal panel running the Freebuff CLI in this project's folder.
+    let agent = Button::new("Agent")
+        .tooltip(tip(tl!("Agent: edit this project with AI")))
+        .enabled(project_open)
+        .automation_key("header.agent")
+        .show(ui);
+    if project_open && clicked(&agent) {
+        app.show_panel(crate::dock::PanelKind::Terminal);
+        if let Err(error) = crate::panels::terminal::start(app, crate::panels::terminal::Program::Freebuff) {
+            app.ui.status = error.into();
+        }
+    }
     // The button shows the on look while its popover is open.
     let quick_open = app.ui.export.quick_open && project_open;
+
     let quick = IconButton::new(IconId::new("export"))
         .label(tl!("Quick Export").to_string())
         .tooltip(tip(tl!("Quick Export")))

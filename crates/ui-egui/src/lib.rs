@@ -70,6 +70,7 @@ pub mod menu_model;
 pub mod menus;
 pub mod native_dialogs;
 pub mod notices;
+pub mod omarchy;
 pub mod os_window;
 pub mod panels;
 pub mod perf;
