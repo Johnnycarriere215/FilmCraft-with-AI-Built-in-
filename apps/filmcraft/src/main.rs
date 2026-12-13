@@ -198,7 +198,18 @@ fn reject_nightly_cli_overrides(nightly: bool, launch: &Launch) {
     }
 }
 
+/// The background agent host: `filmcraft --agent-host <session folder>`, the process the Agent
+/// panel starts for one session, so its agent keeps running when the window closes. It has no
+/// window, no launch profile and no logger, so it is answered before any of them.
+fn agent_host_request() -> Option<std::path::PathBuf> {
+    let mut args = std::env::args_os().skip(1);
+    (args.next()? == "--agent-host").then(|| args.next().map(std::path::PathBuf::from)).flatten()
+}
+
 fn main() -> eframe::Result {
+    if let Some(dir) = agent_host_request() {
+        std::process::exit(filmcraft_ui_egui::panels::agent_host::main(dir));
+    }
     let Some(arguments) = prepare_launch() else { return Ok(()) };
     let nightly = launch_profile::current().is_nightly();
     // Windows: the update helper is a copy of this program started with `--finish-update`. A

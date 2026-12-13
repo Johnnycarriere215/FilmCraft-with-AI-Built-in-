@@ -349,10 +349,49 @@ pub fn close_path(ctx: &Context, app: &mut FilmcraftApp) {
     embed::logic(ctx, || if crate::panels::save_prompts::intercept_quit(app, ctx) { CloseDecision::Hold } else { CloseDecision::Close });
 }
 
+/// The views that declared themselves the window's canvas in this pass, in the order they did.
+fn declared_canvases_id() -> Id {
+    Id::unique("filmcraft-declared-canvases")
+}
+
+/// The key of this pass, so a declaration of an earlier pass is no declaration of this one.
+fn pass_key(ctx: &Context) -> u64 {
+    (ctx.cumulative_frame_nr() << 8) | ctx.current_pass_index() as u64
+}
+
+/// Records that view `id` declares itself the window's canvas in this pass; whether it is the first time.
+fn declare_canvas(ctx: &Context, id: Id) -> bool {
+    let key = pass_key(ctx);
+    ctx.data_mut(|data| {
+        let seen = data.get_temp_mut_or_default::<Vec<(u64, Id)>>(declared_canvases_id());
+        // Only the last two passes matter: the panic is gone and the list stays short.
+        seen.retain(|(pass, _)| *pass + 1 >= key);
+        if seen.iter().any(|(pass, held)| *pass == key && *held == id) {
+            return false;
+        }
+        seen.push((key, id));
+        true
+    })
+}
+
+/// The views that declared themselves the window's canvas in this pass, in the order they did: the
+/// Timeline and the Agent panel may both show, and each is a canvas of its own.
+pub fn canvas_declarations(ctx: &Context) -> Vec<Id> {
+    let key = pass_key(ctx);
+    ctx.data(|data| data.get_temp::<Vec<(u64, Id)>>(declared_canvases_id())).unwrap_or_default().into_iter().filter(|(pass, _)| *pass == key).map(|(_, id)| id).collect()
+}
+
 /// Registers the app's own egui view `id`, drawn in this pass, as the window's document canvas. Tab stays in
 /// egui's input for it, as before the runtime. It lists no edit command: the app reads none of Undo, Select All or
 /// Delete from egui for its views, so those chords fire as commands. Call it each pass the view shows.
+///
+/// A pass may declare more than one canvas (the Timeline and the Agent panel), which the runtime supports: each is
+/// its own focus stop that keeps Tab, and the first one declared is only the key target while nothing has focus.
+/// The same view declaring twice in a pass is recorded once, so one draw path cannot take a second stop.
 pub fn host_canvas(ctx: &Context, id: Id) {
+    if !declare_canvas(ctx, id) {
+        return;
+    }
     craft::ui::runtime::focus::host_canvas(ctx, id, KeyUse::CANVAS.with_keep(KeepKeys::Tab));
 }
 
@@ -446,6 +485,19 @@ pub fn app_style(ui: &mut Ui) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Two views may declare themselves the window's canvas in one pass (the Timeline and the Agent
+    /// panel), each recorded once; a view that declares twice is recorded once.
+    #[test]
+    fn a_pass_may_declare_two_canvases_and_a_view_declares_once() {
+        let ctx = Context::default();
+        let timeline = Id::unique("timeline");
+        let agent = Id::unique("agent");
+        assert!(declare_canvas(&ctx, timeline), "the Timeline declares first");
+        assert!(declare_canvas(&ctx, agent), "the Agent panel is its own canvas");
+        assert!(!declare_canvas(&ctx, timeline), "a second declaration of the same view is no new canvas");
+        assert_eq!(canvas_declarations(&ctx), vec![timeline, agent], "both stay, in the order they declared");
+    }
 
     /// The Font pickers list the craft-fonts families (AutoCraft review of #5581: `start_font_catalog` added only the
     /// bundled faces, so a family titles draw with was missing from every picker), each once, and titles draw them.
