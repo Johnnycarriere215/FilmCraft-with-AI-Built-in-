@@ -579,6 +579,9 @@ fn app_creator(
                 filmcraft_platform::display_color::tag_windows_srgb();
             }),
         );
+        // The Agent panel's finished sessions that ended more than a day ago go now, so a machine
+        // that ran many agents starts clean even when nobody opens the panel.
+        filmcraft_ui_egui::panels::terminal::prune_sessions();
         let mut session = Session::default();
         if let Some(dir) = data_dir.clone().or_else(default_data_dir) {
             let mut cfg = AutosaveConfig::new(dir);

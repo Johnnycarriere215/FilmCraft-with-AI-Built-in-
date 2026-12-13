@@ -19,8 +19,8 @@
 //!
 //! Every Node agent gets a heap limit (`MAX_HEAP_MB`), and a session's log is trimmed, so a modest
 //! machine runs several agents and a window closed for a day costs no more than a fresh one. A
-//! session that ended more than a day ago is deleted the next time the panel looks, so the list
-//! stays short; one that runs now is never touched.
+//! session that ended more than a day ago is deleted when the app starts, so the list stays short;
+//! one that runs now is never touched.
 //!
 //! The Shell tab runs the user's own shell. fish asks the terminal what it is before it draws its
 //! prompt, and the host answers (`agent_host::terminal_replies`), so the prompt appears at once.
@@ -140,13 +140,11 @@ struct Panel {
     active: Option<String>,
     scanned: Option<Instant>,
     next: u64,
-    /// Whether this run has cleaned up the old finished sessions already.
-    pruned: bool,
 }
 
 fn state() -> &'static Mutex<Panel> {
     static STATE: OnceLock<Mutex<Panel>> = OnceLock::new();
-    STATE.get_or_init(|| Mutex::new(Panel { infos: Vec::new(), attached: Vec::new(), active: None, scanned: None, next: 1, pruned: false }))
+    STATE.get_or_init(|| Mutex::new(Panel { infos: Vec::new(), attached: Vec::new(), active: None, scanned: None, next: 1 }))
 }
 
 fn lock() -> std::sync::MutexGuard<'static, Panel> {
@@ -313,6 +311,14 @@ fn ended_at(info: &Info) -> u64 {
         .map(|since| since.as_secs())
         .max();
     newest.map_or(info.meta.start, |ended| ended.max(info.meta.start))
+}
+
+/// Deletes the finished sessions that ended more than a day ago. The app calls this once at start,
+/// so a machine that ran many agents starts clean even when nobody opens the panel.
+pub fn prune_sessions() {
+    if let Some(root) = sessions_root() {
+        prune(&root, now());
+    }
 }
 
 /// Deletes the folders of sessions that ended more than [`KEEP_FINISHED`] before `now` (unix
@@ -505,11 +511,6 @@ fn refresh(panel: &mut Panel, root: &Path) {
         return;
     }
     panel.scanned = Some(Instant::now());
-    // The old finished sessions go once per run, before the tabs are read.
-    if !panel.pruned {
-        panel.pruned = true;
-        prune(root, now());
-    }
     let infos = scan(root);
     // A tab the user opened but whose folder went away closes.
     for info in &infos {
@@ -1005,20 +1006,6 @@ mod tests {
         assert!(fresh.exists(), "yesterday's session is kept");
         assert!(running.exists(), "a session that runs now is never deleted");
         assert!(waiting.exists(), "a folder with no end recorded is kept");
-    }
-
-    /// Once a run, the panel cleans up before it lists the tabs.
-    #[test]
-    fn the_panel_cleans_up_once_before_it_lists_the_tabs() {
-        let root = tempfile::tempdir().unwrap();
-        let old = session(root.path(), "old", 1, Some(2), false);
-        let mut panel = Panel { infos: Vec::new(), attached: Vec::new(), active: None, scanned: None, next: 1, pruned: false };
-
-        refresh(&mut panel, root.path());
-
-        assert!(!old.exists(), "the old session is gone from the disk");
-        assert!(panel.infos.is_empty(), "and from the tabs");
-        assert!(panel.pruned, "the cleanup ran once");
     }
 
     /// The tabs list every session folder, newest first, running or ended.
