@@ -121,10 +121,13 @@ struct Info {
     waiting: bool,
 }
 
-/// What an agent reports about a project (`bin/fc-status`): `working`, `done` or `failed`.
+/// What an agent reports about a project (`bin/fc-status`): `working`, `done` or `failed`, the name
+/// the agent gave its session, and one line about the work.
 #[derive(Clone, Debug)]
 struct ProjectStatus {
     state: String,
+    /// The session's name, in the agent's words: what the session is doing, not which program runs it.
+    title: Option<String>,
     message: String,
 }
 
@@ -138,12 +141,53 @@ fn short(text: &str) -> String {
     format!("{}…", cut.trim_end())
 }
 
+/// A session's tab: the name the agent gave the session, else the project folder, then the program,
+/// the state's mark and the agent's own line about the work. The name it wrote is what tells two
+/// sessions of one program apart, so it takes the place of the project folder there.
+fn tab_label(info: &Info, program: &str) -> String {
+    let subject =
+        info.status.as_ref().and_then(|status| status.title.as_deref()).map(str::trim).filter(|title| !title.is_empty()).map(str::to_owned).unwrap_or_else(
+            || info.meta.cwd.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| info.meta.cwd.display().to_string()),
+        );
+    // A session whose program stopped taking keys says so: the user ends it with Force Remove rather
+    // than waiting on a terminal that will never answer.
+    let mark = if info.running && info.waiting {
+        "⚠"
+    } else {
+        match info.status.as_ref().map(|status| status.state.as_str()) {
+            Some("done") => "✓",
+            Some("failed") => "✖",
+            Some("working") => "●",
+            _ => {
+                if info.running {
+                    "◌"
+                } else {
+                    "·"
+                }
+            }
+        }
+    };
+    let ended = match (info.running, info.waiting) {
+        (true, true) => " · not responding",
+        (true, false) => "",
+        _ => " · ended",
+    };
+    // The agent's own line about the work, kept short so the tab stays one line, and left out when
+    // the name it gave already says the same.
+    let note = match &info.status {
+        Some(status) if !status.message.trim().is_empty() && status.message.trim() != subject => format!(" — {}", short(&status.message)),
+        _ => String::new(),
+    };
+    format!("{mark} {} · {program}{ended}{note}", short(&subject))
+}
+
 /// The status an agent wrote into the project folder `cwd`, if it is readable.
 fn project_status(cwd: &Path) -> Option<ProjectStatus> {
     let text = std::fs::read_to_string(cwd.join("agent-status.json")).ok()?;
     let value: serde_json::Value = serde_json::from_str(&text).ok()?;
     Some(ProjectStatus {
         state: value.get("state")?.as_str()?.to_owned(),
+        title: value.get("title").and_then(|title| title.as_str()).map(short).filter(|title| !title.is_empty()),
         message: value.get("message").and_then(|message| message.as_str()).unwrap_or("").to_owned(),
     })
 }
@@ -224,6 +268,10 @@ fn choose_dir(open: Option<&Path>, home: &Path, cwd: &Path) -> PathBuf {
     }
 }
 
+/// What the rules say about naming a session (`{root}` is the desk): the panel's tab takes the name
+/// the agent writes, so a run names the work and not only the program that does it.
+const NAMING: &str = "- Name your session before you start, and keep the name true: write `agent-status.json` in this folder with `{\"state\": \"working\", \"title\": \"<2 to 5 words on what the video is for>\", \"message\": \"<what you are doing now>\"}`; `{root}/bin/fc-status --title` writes the same file. The Agent panel shows the title as this session's tab, so it says what the session does.\n";
+
 /// The rules a project folder's agents read, for the desk `root` above it.
 fn context_files(dir: &Path, root: &Path) -> [String; 2] {
     let name = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
@@ -234,12 +282,25 @@ fn context_files(dir: &Path, root: &Path) -> [String; 2] {
     text.push_str(&format!("- The desk folder is `{root}`. Read `{root}/AGENTS.md` first: the rules, the paths and the pipeline.\n"));
     text.push_str(&format!("- Edit the video with `{root}/bin/fc` from this folder, or with the `filmcraft` MCP tools. It prints JSON.\n"));
     text.push_str(&format!("- The command list is `{root}/docs/FILMCRAFT_COMMANDS.md`; recipes are in `{root}/docs/RECIPES.md`.\n"));
+    text.push_str(&format!(
+        "- Mix the sound before you export: `{root}/bin/fc-mix --project {slug} --measure` tags the dialogue, matches it to -16 LUFS, sets the music bed and ducks it. `{root}/docs/AUDIO.md` has the levels and the checks.\n"
+    ));
+    text.push_str(&format!(
+        "- Look at a still (`{root}/bin/fc frame {slug} <seconds>`) and confirm the export with `ffprobe` (length, size, codecs) before you call the video done.\n"
+    ));
     text.push_str(
         "- Work in this folder: it holds `project.fcproj` (the edit), `media/` (copies of the sources), `graphics/` (overlays) and `previews/` (stills).\n",
     );
+    text.push_str(&NAMING.replace("{root}", &root.to_string()));
     text.push_str(&format!("- Final videos go in `{root}/finished/`. Name them `{slug}-<what>.mp4`.\n"));
     text.push_str("- Never edit `project.fcproj` by hand. Use `bin/fc` and let it save.\n");
     text.push_str("- Never move or delete the source files.\n");
+    text.push_str(
+        "- To open this project in FilmCraft, save it, then run `file.open` with its absolute path in one call: `{\"id\":\"file.open\",\"params\":{\"path\":\"/abs/path/project.fcproj\"}}`. Send it through the `filmcraft` MCP server (`command_run`) or the CLI on the window's control port. The window shows it at once, with no dialog. `file.open` keeps unsaved changes as a snapshot unless the call passes `\"force\":true`.\n",
+    );
+    text.push_str(
+        "- With no link to the window, open the file with the desktop (`xdg-open` on Linux, `open` on macOS, `start` on Windows): FilmCraft's entry takes a project path. `bin/fc` works headless, so it does not open the window.\n",
+    );
     [text.clone(), text]
 }
 
@@ -676,42 +737,11 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
                 .infos
                 .iter()
                 .map(|info| {
-                    let project =
-                        info.meta.cwd.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| info.meta.cwd.display().to_string());
                     let number =
                         panel.infos.iter().filter(|other| other.meta.program == info.meta.program).position(|other| other.id == info.id).unwrap_or(0) + 1;
                     let repeats = panel.infos.iter().filter(|other| other.meta.program == info.meta.program).count();
                     let program = if repeats > 1 { format!("{} {number}", info.meta.program.title()) } else { info.meta.program.title() };
-                    // A session whose program stopped taking keys says so: the user ends it with Force
-                    // Remove rather than waiting on a terminal that will never answer.
-                    let mark = if info.running && info.waiting {
-                        "⚠"
-                    } else {
-                        match info.status.as_ref().map(|status| status.state.as_str()) {
-                            Some("done") => "✓",
-                            Some("failed") => "✖",
-                            Some("working") => "●",
-                            _ => {
-                                if info.running {
-                                    "◌"
-                                } else {
-                                    "·"
-                                }
-                            }
-                        }
-                    };
-                    let ended = match (info.running, info.waiting) {
-                        (true, true) => " · not responding",
-                        (true, false) => "",
-                        _ => " · ended",
-                    };
-                    // The agent's own words for a finished or failed edit, kept short so the tab stays one line.
-                    let note = match &info.status {
-                        Some(status) if !status.message.is_empty() && status.state != "working" => format!(" — {}", short(&status.message)),
-                        _ => String::new(),
-                    };
-                    let title = format!("{mark} {project} · {program}{ended}{note}");
-                    (info.id.clone(), title)
+                    (info.id.clone(), tab_label(info, &program))
                 })
                 .collect();
             child.horizontal_wrapped(|ui| {
@@ -1091,6 +1121,7 @@ mod tests {
             assert!(text.contains(&format!("`{}/bin/fc`", root.display())), "the CLI to work with: {text}");
             assert!(text.contains(&format!("`{}/finished/`", root.display())), "where the final video goes: {text}");
             assert!(text.contains("`agent-test-<what>.mp4`"), "the final name: {text}");
+            assert!(text.contains("file.open"), "how to open it in FilmCraft: {text}");
         }
         assert!(!root.join("CLAUDE.md").exists(), "the desk's own folder is left alone");
     }
@@ -1188,8 +1219,30 @@ mod tests {
         let status = project_status(folder.path()).unwrap();
         assert_eq!(status.state, "done");
         assert_eq!(status.message, "finished/a.mp4");
+        assert_eq!(status.title, None, "a status that names no session keeps the project folder");
         assert_eq!(short("done"), "done");
         assert!(short(&"x".repeat(100)).chars().count() <= 41, "the tab stays one line");
+    }
+
+    /// A tab names the work the agent reported, not only the program and the folder: two sessions of
+    /// one program on one project then read apart.
+    #[test]
+    fn a_tab_names_the_work_the_agent_reported() {
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().join("wedding");
+        std::fs::create_dir(&folder).unwrap();
+        let meta = agent_host::Meta { program: Program::Freebuff, cwd: folder, start: 1 };
+        let mut info = Info { id: "a".into(), dir: root.path().join("a"), meta, running: true, exit: None, status: None, waiting: false };
+        assert_eq!(tab_label(&info, "Freebuff"), "◌ wedding · Freebuff", "with no name, the project folder");
+
+        info.status = Some(ProjectStatus { state: "working".into(), title: Some("Wedding — rough cut".into()), message: "cutting the first pass".into() });
+        assert_eq!(tab_label(&info, "Freebuff"), "● Wedding — rough cut · Freebuff — cutting the first pass", "the name, then what it does now");
+
+        info.status = Some(ProjectStatus { state: "done".into(), title: Some("Wedding — rough cut".into()), message: "Wedding — rough cut".into() });
+        assert_eq!(tab_label(&info, "Freebuff"), "✓ Wedding — rough cut · Freebuff", "a name is not said twice");
+
+        info.running = false;
+        assert!(tab_label(&info, "Freebuff").ends_with("· Freebuff · ended"), "an ended session says so");
     }
 
     /// A control line never holds a frame: a fifo with no reader gets a thread of its own, and a

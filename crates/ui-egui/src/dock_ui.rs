@@ -240,6 +240,19 @@ impl FilmcraftApp {
     }
 
     pub fn apply_dock(&mut self, action: Action<PanelKind>) -> Result<(), String> {
+        // The Agent panel folds away whole: its collapse hides that panel alone, as the header's
+        // Agent button does, and the button shows it again. The dock's own minimize would fold the
+        // column the panel sits in, and the bottom row with it.
+        if let Action::SetMinimized { panel: PanelKind::Terminal, minimized, .. } = action {
+            if minimized {
+                return self.apply_dock_all(vec![Action::close(PanelKind::Terminal)]);
+            }
+            if !self.ui.dock.contains(&PanelKind::Terminal) {
+                self.show_panel(PanelKind::Terminal);
+                return Ok(());
+            }
+            return self.apply_dock_all(vec![Action::activate(PanelKind::Terminal)]);
+        }
         self.apply_dock_all(vec![action])
     }
 

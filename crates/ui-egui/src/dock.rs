@@ -81,7 +81,12 @@ impl PanelKind {
         PanelKind::Terminal,
     ];
     pub fn title(self) -> &'static str {
-        display_name(self.context_name())
+        match self {
+            // The Terminal panel runs AI agents, so its tab and Window row say Agent; the context
+            // name stays Terminal for saved shortcuts and control responses.
+            PanelKind::Terminal => "Agent",
+            _ => display_name(self.context_name()),
+        }
     }
     /// Panel name used in saved shortcut contexts and control responses.
     pub fn context_name(self) -> &'static str {

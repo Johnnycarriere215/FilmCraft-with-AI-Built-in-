@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# FilmCraft Desk: mix a project's audio (dialogue, music bed, ducking). See docs/AUDIO.md.
+set -euo pipefail
+exec /usr/bin/python3 "$(dirname "$0")/../automation/fc_mix.py" "$@"

@@ -33,11 +33,12 @@ Licence: [LICENSE.txt](LICENSE.txt) (MIT OR Apache-2.0).
 |---|---|
 | `filmcraft-logo-1024.png` | master artwork: 1024 px render of the logo, the source of every icon below |
 | `filmcraft-1024.png` | the same 1024 px tile, under the name the packages expect |
-| `filmcraft-macos-512.png` | runtime Dock icon on macOS (embedded by `apps/filmcraft/src/main.rs`) |
+| `filmcraft-macos-1024.png` | runtime Dock and window icon on macOS at Retina size (embedded by `apps/filmcraft/src/main.rs`) |
+| `filmcraft-macos-512.png` | the same tile at 512, for tools that ask for that size |
 | `filmcraft.icns` | macOS bundle icon (`CFBundleIconFile`) |
 | `filmcraft.ico` | Windows icon, 16–256 px (embedded in `filmcraft.exe` by `apps/filmcraft/build.rs`) |
 | `hicolor/<size>/apps/ai.storyteller.filmcraft.png` | Linux icon theme, used by `packaging/linux/ai.storyteller.filmcraft.desktop` |
-| `filmcraft.svg`, `filmcraft-small.svg`, `hicolor/scalable/apps/…svg` | the earlier owl artwork, kept for the Nightly channel |
+| `filmcraft.svg`, `filmcraft-small.svg` | the earlier owl artwork, kept for the Nightly channel |
 
 The web app's `apps/filmcraft-web/web/favicon.png` (128 px) comes from the same artwork.
 

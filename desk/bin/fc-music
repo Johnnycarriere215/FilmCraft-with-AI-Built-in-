@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# FilmCraft Desk: background music for a project. See AGENTS.md.
+set -euo pipefail
+exec /usr/bin/python3 "$(dirname "$0")/../automation/fc_music.py" "$@"

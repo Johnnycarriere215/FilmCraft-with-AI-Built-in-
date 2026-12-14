@@ -95,7 +95,7 @@ for f in NOTICE ATTRIBUTION.md; do
 done
 
 for f in bin/filmcraft bin/filmcraft-cli "share/applications/$APP_ID.desktop" \
-  "share/icons/hicolor/256x256/apps/$APP_ID.png" "share/icons/hicolor/scalable/apps/$APP_ID.svg" \
+  "share/icons/hicolor/256x256/apps/$APP_ID.png" "share/icons/hicolor/512x512/apps/$APP_ID.png" \
   share/doc/filmcraft/LICENSE-MIT share/doc/filmcraft/LICENSE-APACHE; do
   if [[ ! -e "$STAGE/$f" ]]; then echo "error: $f is missing from the package" >&2; exit 1; fi
 done

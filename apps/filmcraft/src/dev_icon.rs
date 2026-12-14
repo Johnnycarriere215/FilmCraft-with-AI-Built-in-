@@ -56,6 +56,9 @@ fn ensure() -> Result<(), DevIconError> {
     // would never be rewritten or warned about.
     let exe = exe.to_str().ok_or(DevIconError::BadExecPath)?;
     let quoted = craft::update::desktop_entry::exec_quote(std::path::Path::new(exe)).ok_or(DevIconError::BadExecPath)?;
+    // Whether the entry is ours to write: a dev entry from another checkout is rewritten; our own
+    // current one, and one `install.sh` wrote (it sets `TryExec`), are left as they are.
+    let mut write_entry = true;
     for dir in search_dirs(&user_dir) {
         let candidate = dir.join("applications").join(&file_name);
         if !candidate.is_file() {
@@ -67,37 +70,51 @@ fn ensure() -> Result<(), DevIconError> {
             return Ok(());
         }
         let body = std::fs::read_to_string(&candidate).map_err(DevIconError::Io)?;
-        if desktop_file_exec_is_ours(&body, exe) {
-            return Ok(());
+        // An installed entry (`install.sh`'s, with `TryExec`) starts the installed build, not this
+        // checkout's; keep it. The icons are refreshed either way, because the artwork may be newer.
+        if desktop_file_exec_is_ours(&body, exe) || desktop_file_is_installed(&body) {
+            write_entry = false;
         }
-        break; // a dev entry from another checkout: fall through and rewrite it
+        break;
     }
     for size in ICON_SIZES {
         let rel = std::path::Path::new("hicolor").join(format!("{size}x{size}")).join("apps").join(format!("{}.png", APP_ID));
         let dest = user_dir.join("icons").join(&rel);
-        if !dest.is_file()
-            && let Some(parent) = dest.parent()
-        {
-            // The checkout this binary was built from; a missing icon only costs the icon.
-            let src = std::path::Path::new(ICON_DIR).join(&rel);
-            if !src.is_file() {
-                log::warn!("dev desktop entry: icon {} not found; skipping it", src.display());
-                continue;
-            }
-            std::fs::create_dir_all(parent).map_err(DevIconError::Io)?;
-            std::fs::copy(&src, &dest).map_err(DevIconError::Io)?;
+        // The checkout this binary was built from; a missing icon only costs the icon.
+        let src = std::path::Path::new(ICON_DIR).join(&rel);
+        if !src.is_file() {
+            log::warn!("dev desktop entry: icon {} not found; skipping it", src.display());
+            continue;
         }
+        let icon = std::fs::read(&src).map_err(DevIconError::Io)?;
+        // A file of another checkout, or of the icon artwork before it changed, is replaced; an
+        // up-to-date one is left alone. A panel takes the nearest size, so every size must be current.
+        if std::fs::read(&dest).is_ok_and(|on_disk| on_disk == icon) {
+            continue;
+        }
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent).map_err(DevIconError::Io)?;
+        }
+        std::fs::write(&dest, &icon).map_err(DevIconError::Io)?;
     }
-    let applications = user_dir.join("applications");
-    std::fs::create_dir_all(&applications).map_err(DevIconError::Io)?;
-    let body = desktop_file_content(APP_ID, "FilmCraft", &quoted);
-    std::fs::write(applications.join(&file_name), body).map_err(DevIconError::Io)?;
+    // The scalable icon older dev entries copied (the earlier artwork; the checkout no longer ships
+    // it) would win over the PNGs in the theme lookup, so the taskbar would keep the old logo.
+    let scalable = user_dir.join("icons").join("hicolor").join("scalable").join("apps");
+    for name in [format!("{APP_ID}.svg"), format!("{APP_ID}.svg.attribution")] {
+        let _ = std::fs::remove_file(scalable.join(name));
+    }
+    if write_entry {
+        let applications = user_dir.join("applications");
+        std::fs::create_dir_all(&applications).map_err(DevIconError::Io)?;
+        let body = desktop_file_content(APP_ID, "FilmCraft", &quoted);
+        std::fs::write(applications.join(&file_name), body).map_err(DevIconError::Io)?;
+    }
     Ok(())
 }
 
-/// The hicolor icon sizes installed for the taskbar (a subset large enough for panel and topbar;
-/// the shell picks the nearest size, so 256 and 512 cover both).
-const ICON_SIZES: [u16; 2] = [256, 512];
+/// The hicolor icon sizes installed for the taskbar and window list: every size the checkout ships,
+/// so a panel that takes a small one never shows an older artwork left there by an earlier version.
+const ICON_SIZES: [u16; 8] = [16, 24, 32, 48, 64, 128, 256, 512];
 
 /// The app icons in the source tree this binary was built from (a path, not embedded bytes:
 /// the entry is a dev-checkout convenience and release binaries must not carry the PNGs).
@@ -135,6 +152,12 @@ fn search_dirs(user: &std::path::Path) -> Vec<std::path::PathBuf> {
         }
     }
     dirs
+}
+
+/// Whether the `.desktop` body is an installed entry: `packaging/linux/install.sh` writes a
+/// `TryExec` line, and the dev entry deliberately leaves it out (a dev build is not on `$PATH`).
+fn desktop_file_is_installed(body: &str) -> bool {
+    body.lines().any(|line| line.starts_with("TryExec="))
 }
 
 /// Whether the `.desktop` body's `Exec` points at our binary exactly (a stale dev entry from
@@ -293,6 +316,17 @@ mod tests {
         assert!(!desktop_file_exec_is_ours("Exec=filmcraft %F\n", "/a/filmcraft"));
         assert!(!desktop_file_exec_is_ours("Name=filmcraft\n", "/a/filmcraft"));
         assert!(!desktop_file_exec_is_ours("Exec=\"dangling\n", "/a/filmcraft"));
+    }
+
+    /// An entry `install.sh` wrote belongs to the installed build: a dev run refreshes the icons
+    /// but does not point the user's launcher at its own checkout.
+    #[test]
+    fn an_installed_entry_is_not_a_dev_entry() {
+        let packaged = include_str!("../../../packaging/linux/ai.storyteller.filmcraft.desktop");
+        assert!(desktop_file_is_installed(packaged), "install.sh's entry sets TryExec");
+        let quoted = craft::update::desktop_entry::exec_quote(std::path::Path::new("/target/debug/filmcraft")).unwrap();
+        let dev = desktop_file_content("ai.storyteller.filmcraft", "FilmCraft", &quoted);
+        assert!(!desktop_file_is_installed(&dev), "the dev entry has no TryExec");
     }
 
     /// The string layer is undone before the argument is split: `\s` becomes a space, which
