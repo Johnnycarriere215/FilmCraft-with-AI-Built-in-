@@ -343,10 +343,23 @@ pub fn before_ui(ctx: &Context, frame: &eframe::Frame) {
     embed::before_ui(ctx, frame);
 }
 
-/// Last in `logic`: the root window's close path. Quitting with unsaved changes asks to save them first, and the
-/// window stays open while the question shows.
+/// Last in `logic`: the root window's close path. A close puts the app in the background (the tray's Show brings the
+/// window back and its Stop is the one full quit), so the app and its agent terminals keep running; a real quit with
+/// unsaved changes asks to save them first, and the window stays open while the question shows.
 pub fn close_path(ctx: &Context, app: &mut FilmcraftApp) {
-    embed::logic(ctx, || if crate::panels::save_prompts::intercept_quit(app, ctx) { CloseDecision::Hold } else { CloseDecision::Close });
+    crate::tray::poll(ctx, app);
+    embed::logic(ctx, || {
+        if app.background_close && !app.quit_confirmed && !std::mem::take(&mut app.tray_stop) {
+            // The window goes; the app, its terminals and its exports stay. Nothing is lost, so
+            // this asks nothing about unsaved changes.
+            crate::tray::hide(ctx);
+            app.hidden_to_tray = true;
+            // Said at the next Show, so File ▸ Exit and a Window close do not look like nothing.
+            app.ui.status = crate::i18n::t("FilmCraft keeps running in the background: use the tray icon to show it or to stop it").to_string();
+            return CloseDecision::Hold;
+        }
+        if crate::panels::save_prompts::intercept_quit(app, ctx) { CloseDecision::Hold } else { CloseDecision::Close }
+    });
 }
 
 /// The views that declared themselves the window's canvas in this pass, in the order they did.

@@ -139,6 +139,10 @@ impl FilmcraftApp {
             shortcuts_notice: None,
             panic_next_frame: false,
             quit_confirmed: false,
+            background_close: false,
+            hidden_to_tray: false,
+            tray_stop: false,
+            window_icon: None,
             fonts_ready: false,
             font_source: appearance::FontSource::default(),
             timeline_view_of: None,
@@ -247,6 +251,22 @@ impl FilmcraftApp {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn with_file_panels(mut self, panels: craft::dialogs::service::FilePanels) -> Self {
         self.file_panels = Some(panels);
+        self
+    }
+
+    /// The window's own icon, as a PNG: sent to the window system on the first logic pass, so the
+    /// window list, the switcher and a frame the app does not draw show the app's logo. The desktop
+    /// app passes its build channel's icon.
+    pub fn with_window_icon(mut self, png: &'static [u8]) -> Self {
+        self.window_icon = Some(png);
+        self
+    }
+
+    /// A window close leaves the app running in the background, with its agent terminals: the tray
+    /// icon brings the window back, and its Stop is the one full quit. Where the window cannot be
+    /// hidden (`tray::supported`), the close quits as before.
+    pub fn with_background_close(mut self, ctx: &egui::Context) -> Self {
+        self.background_close = crate::tray::start(ctx);
         self
     }
 
@@ -454,6 +474,11 @@ impl FilmcraftApp {
         if !self.fonts_ready {
             ui.ctx().request_repaint();
             return;
+        }
+        // The window's own icon, once: the window list, the switcher and a frame the app does not
+        // draw then show FilmCraft's logo, in every size the desktop asks for.
+        if let Some(png) = self.window_icon.take() {
+            crate::window_icon::apply(ui.ctx(), frame, png);
         }
         let tag = i18n::bcp47(i18n::lang());
         frame.set_ui_language(Some(tag.as_str()));

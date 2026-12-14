@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "readme": "The tools this studio uses beside FilmCraft. An agent changes this file only when the user asks for a tool, and tests the tool with one small render before it relies on it. `enabled: true` means the command works on this machine now. See WORKFLOW.md.",
+  "tools": [
+    {
+      "id": "filmcraft",
+      "kind": "editor",
+      "enabled": true,
+      "command": "bin/fc",
+      "when": "every cut, trim, transition, effect, marker, caption and the export",
+      "outputs": "projects/<slug>/project.fcproj, finished/<name>.mp4",
+      "notes": "The desk itself. Never edit a project file by hand."
+    },
+    {
+      "id": "remotion",
+      "kind": "graphics",
+      "enabled": true,
+      "command": "bin/fc gfx render",
+      "when": "titles, lower thirds, end cards, callouts, countdowns",
+      "outputs": "projects/<slug>/graphics/<name>-<stamp>.mov, transparent",
+      "notes": "The built-in path; no other program needed."
+    },
+    {
+      "id": "blender",
+      "kind": "3d",
+      "enabled": false,
+      "command": "blender -b <scene.blend> -o <outdir>/frame_#### -F PNG -a",
+      "when": "a 3D open, 3D text, or a camera move a cut cannot do",
+      "outputs": "a PNG sequence or a movie, imported with bin/fc import",
+      "notes": "Render first, then import the result. Keep every output inside the project folder."
+    },
+    {
+      "id": "daw",
+      "kind": "music",
+      "enabled": false,
+      "command": "<your DAW's render command>",
+      "when": "a full mix, MIDI parts, or stems the bed needs",
+      "outputs": "one WAV per stem, imported with bin/fc import",
+      "notes": "Render stems at the project's frame size and rate. Let bin/fc-mix set the levels in the edit."
+    },
+    {
+      "id": "ffmpeg",
+      "kind": "check",
+      "enabled": true,
+      "command": "ffprobe -v error -show_entries format=duration,size:stream=codec_name -of json <file>",
+      "when": "confirming a finished file: length, size, codecs",
+      "outputs": "JSON on stdout",
+      "notes": "The last gate before you call a video done."
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# FilmCraft Desk: headless video editing for agents. See AGENTS.md.
+set -euo pipefail
+exec /usr/bin/python3 "$(dirname "$0")/../automation/fc_desk.py" "$@"

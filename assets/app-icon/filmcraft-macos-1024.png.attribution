@@ -1,0 +1,8 @@
+asset:        filmcraft-macos-512.png
+title:        FilmCraft app icon, macOS runtime Dock icon (512 px)
+author:       Johnny Carriere (FilmCraft owner), for the FilmCraft project
+source:       original work: the FilmCraft logo (a white F with an orange play triangle on a black tile), supplied by the owner as a 1254 px image
+license:      MIT OR Apache-2.0
+license-file: assets/app-icon/LICENSE.txt
+added:        2026-12-14 by Buffy (agent) for the FilmCraft owner
+notes:        Made from filmcraft-logo-1024.png by packaging/icons.sh, inside Apple's 824/1024 icon grid (transparent margin). Embedded in the app by apps/filmcraft/src/main.rs.
