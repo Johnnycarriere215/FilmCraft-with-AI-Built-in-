@@ -139,6 +139,9 @@ impl FilmcraftApp {
             shortcuts_notice: None,
             panic_next_frame: false,
             quit_confirmed: false,
+            background_close: false,
+            hidden_to_tray: false,
+            tray_stop: false,
             fonts_ready: false,
             font_source: appearance::FontSource::default(),
             timeline_view_of: None,
@@ -247,6 +250,14 @@ impl FilmcraftApp {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn with_file_panels(mut self, panels: craft::dialogs::service::FilePanels) -> Self {
         self.file_panels = Some(panels);
+        self
+    }
+
+    /// A window close leaves the app running in the background, with its agent terminals: the tray
+    /// icon brings the window back, and its Stop is the one full quit. Where the window cannot be
+    /// hidden (`tray::supported`), the close quits as before.
+    pub fn with_background_close(mut self, ctx: &egui::Context) -> Self {
+        self.background_close = crate::tray::start(ctx);
         self
     }
 

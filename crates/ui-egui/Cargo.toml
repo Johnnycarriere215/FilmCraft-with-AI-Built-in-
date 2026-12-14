@@ -71,6 +71,12 @@ rayon = { workspace = true }
 web-time = "1"
 image ={ version = "0.25", default-features = false, features = ["png"] }
 
+# The tray icon: a StatusNotifierItem (KDE/freedesktop) that keeps the app running after its
+# window closes, and is the one way back in or out (tray.rs). The blocking API runs on the
+# async-io runtime zbus already uses here.
+[target.'cfg(target_os = "linux")'.dependencies]
+ksni = { version = "0.3", default-features = false, features = ["blocking", "async-io"] }
+
 # Thread/process CPU clocks for frame-job profiling (safe wrappers; see frames.rs).
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", default-features = false, features = ["std", "time"] }

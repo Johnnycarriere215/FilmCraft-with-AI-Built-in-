@@ -82,6 +82,7 @@ pub mod sequence_tabs;
 mod shuttle;
 pub mod source_playback;
 pub mod state;
+pub mod tray;
 pub mod updates_ui;
 mod value_edit;
 pub mod widgets;
@@ -418,6 +419,14 @@ pub struct FilmcraftApp {
     /// The next close request quits without asking to save (Save / Don't Save was chosen in the
     /// quit prompt, or the control channel's `app.quit`).
     pub quit_confirmed: bool,
+    /// A window close puts the app in the background instead of quitting: the window goes, the app
+    /// and its agent terminals stay, and the tray icon brings it back or stops it
+    /// (`tray::supported`).
+    pub background_close: bool,
+    /// The window is hidden behind the tray icon; the app keeps ticking while it is.
+    pub hidden_to_tray: bool,
+    /// The tray's Stop asked for the close: it is a real quit, where a window close hides.
+    pub tray_stop: bool,
     fonts_ready: bool,
     /// Where every language change installs the interface fonts from.
     font_source: appearance::FontSource,

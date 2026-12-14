@@ -637,7 +637,12 @@ fn app_creator(
             }
         }
         session.memory_probe = Some(filmcraft_platform::memory::available_physical_memory);
-        let mut app = FilmcraftApp::new(session, &cc.egui_ctx).with_file_panels(panels).with_os_requests(os_requests.intake);
+        let mut app = FilmcraftApp::new(session, &cc.egui_ctx)
+            .with_file_panels(panels)
+            .with_os_requests(os_requests.intake)
+            // A closed window leaves the app running in the background, its agent terminals with
+            // it; the tray icon is the one way back or out.
+            .with_background_close(&cc.egui_ctx);
         // a launch from Finder has no terminal to read it in
         if let Some(e) = open_error {
             app.status(e);
