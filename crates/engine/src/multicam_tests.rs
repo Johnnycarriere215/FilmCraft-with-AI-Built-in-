@@ -978,11 +978,11 @@ fn any_nest_can_be_multicam() {
 #[test]
 fn camera_keys_cut_and_select() {
     let (mut s, _, _, _) = mc_session("camera1");
-    // Ctrl+2 at frame 30: an edit there, camera 2 after it
+    // Cut to Camera 2 at frame 30: an edit there, camera 2 after it
     s.set_playhead(FrameRate::FPS_24.tick_of(30));
     s.execute("multicam.cutToCamera2", json!({})).unwrap();
     assert_eq!(v1(&s), [(0, 0), (30, 1)]);
-    // Ctrl+3 at the existing edit: no new edit, the right piece switches
+    // Cut to Camera 3 at the existing edit: no new edit, the right piece switches
     s.execute("multicam.cutToCamera3", json!({})).unwrap();
     assert_eq!(v1(&s), [(0, 0), (30, 2)]);
     // 2 while stopped switches the clip under the playhead
@@ -996,12 +996,13 @@ fn camera_keys_cut_and_select() {
         s.shortcuts.for_command(id).iter().any(|b| craft::keymap::Trigger::parse(&b.0).is_ok_and(|t| t.effective(platform).portable() == want))
     };
     assert!(bound("multicam.selectCamera1", "1"));
-    assert!(bound("multicam.cutToCamera2", "Ctrl+2"));
-    // ⌃9 is Premiere's macOS key; off macOS Ctrl+9 is Toggle All Audio Targets (⌘9 there), which
-    // wins, so Cut to Camera 9 has no default key on Windows, Linux and FreeBSD
-    assert_eq!(bound("multicam.cutToCamera9", "Ctrl+9"), cfg!(target_os = "macos"));
+    // Cut to Camera takes the command key: Command on macOS, Control on Windows and Linux, as
+    // Premiere's own keys do.
+    assert!(bound("multicam.cutToCamera2", "Cmd+2"));
+    // 9 is the last camera key and also Toggle All Audio Targets: the camera wins outside the
+    // Timeline, and the track toggle keeps it inside.
+    assert!(bound("multicam.cutToCamera9", "Cmd+9"));
     assert!(bound("timeline.toggleAllAudioTargets", "Cmd+9"));
-    assert_eq!(s.shortcuts.for_command("multicam.cutToCamera9").is_empty(), !cfg!(target_os = "macos"));
 }
 
 /// Colour of camera `k` (0-based) in the many-angle tests: distinct reds and greens.
