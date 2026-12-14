@@ -36,8 +36,8 @@ impl Default for Palette {
             cursor: hex(0x7e_9c_d8),
             muted: hex(0x72_71_69),
             ansi: [
-                0x16_16_1d, 0xc3_40_43, 0x76_94_6a, 0xc0_a3_6e, 0x7e_9c_d8, 0x95_7f_b8, 0x6a_95_89, 0xc8_c0_93,
-                0x72_71_69, 0xe8_24_24, 0x98_bb_6c, 0xe6_c3_84, 0x7f_b4_ca, 0x93_8a_a9, 0x7a_a8_9f, 0xdc_d7_ba,
+                0x16_16_1d, 0xc3_40_43, 0x76_94_6a, 0xc0_a3_6e, 0x7e_9c_d8, 0x95_7f_b8, 0x6a_95_89, 0xc8_c0_93, 0x72_71_69, 0xe8_24_24, 0x98_bb_6c, 0xe6_c3_84,
+                0x7f_b4_ca, 0x93_8a_a9, 0x7a_a8_9f, 0xdc_d7_ba,
             ]
             .map(hex),
         }
@@ -99,9 +99,7 @@ pub fn palette() -> Palette {
 
 /// The theme's display name, from the folder the current theme points at.
 pub fn name() -> String {
-    colors_path()
-        .and_then(|path| path.parent()?.parent()?.file_name().map(|n| n.to_string_lossy().into_owned()))
-        .unwrap_or_else(|| "Desktop".to_owned())
+    colors_path().and_then(|path| path.parent()?.parent()?.file_name().map(|n| n.to_string_lossy().into_owned())).unwrap_or_else(|| "Desktop".to_owned())
 }
 
 /// A `#rrggbb` colour of the file, or `fallback`.
@@ -141,9 +139,7 @@ fn palette_of(text: &str) -> Option<Palette> {
     if values.is_empty() {
         return None;
     }
-    let get = |key: &str| -> Option<Color32> {
-        values.iter().find(|(k, _)| k == key).and_then(|(_, value)| hex(value))
-    };
+    let get = |key: &str| -> Option<Color32> { values.iter().find(|(k, _)| k == key).and_then(|(_, value)| hex(value)) };
     let background = get("background")?;
     let foreground = get("foreground")?;
     let fallback = Palette::default();
@@ -176,10 +172,7 @@ fn palette_of(text: &str) -> Option<Palette> {
 
 /// The theme id of the desktop theme `name`: ids hold letters, digits, `-` and `.`.
 fn id_for(name: &str) -> String {
-    let slug: String = name
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' })
-        .collect();
+    let slug: String = name.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect();
     format!("{PREFIX}.{slug}")
 }
 

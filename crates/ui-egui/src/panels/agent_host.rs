@@ -25,7 +25,8 @@
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{Receiver, Sender};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::mpsc::{Receiver, Sender, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -38,12 +39,12 @@ use super::terminal::{Program, path_env, which};
 pub const LOG_LIMIT: u64 = 2 * 1024 * 1024;
 const NAME: &str = "agent host";
 /// The terminal size a session starts with, before the panel reports its own.
-const START_ROWS: u16 = 30;
-const START_COLS: u16 = 120;
+pub(crate) const START_ROWS: u16 = 30;
+pub(crate) const START_COLS: u16 = 120;
 
 /// A terminal size as the screen asks for it (never zero).
 fn nonzero(value: u16) -> std::num::NonZeroU16 {
-    std::num::NonZeroU16::new(value.max(1)).unwrap()
+    std::num::NonZeroU16::new(value).unwrap_or(std::num::NonZeroU16::MIN)
 }
 
 /// The files of one session folder.
@@ -54,6 +55,24 @@ pub mod files {
     pub const INPUT: &str = "in.fifo";
     pub const CONTROL: &str = "ctl.fifo";
     pub const STATUS: &str = "status";
+    /// `ok` while the host answers, `waiting` when keys wait on an agent that prints nothing: the
+    /// host is alive, but the program in it stopped reading its input.
+    pub const STATE: &str = "state";
+}
+
+/// How long keys may wait, with no output at all, before the session reads as not responding.
+pub const QUIET_LIMIT: u64 = 10;
+
+/// What the `state` file says: `waiting` when keys wait on a program that stopped reading them for
+/// [`QUIET_LIMIT`] seconds, else `ok`.
+pub fn activity(queued: usize, quiet: u64) -> &'static str {
+    if queued > 0 && quiet >= QUIET_LIMIT { "waiting" } else { "ok" }
+}
+
+/// What the session folder `dir` last said about itself: `waiting` for a program that stopped
+/// reading its keys. A folder without the file, or an older host, gives `None`.
+pub fn waiting(dir: &Path) -> bool {
+    std::fs::read_to_string(dir.join(files::STATE)).is_ok_and(|text| text.trim() == "waiting")
 }
 
 /// What the app writes into a session folder before it starts the host.
@@ -132,7 +151,12 @@ pub fn pid_alive(pid: u32) -> bool {
     }
     #[cfg(not(target_os = "linux"))]
     {
-        std::process::Command::new("kill").args(["-0", &pid.to_string()]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().is_ok_and(|status| status.success())
+        std::process::Command::new("kill")
+            .args(["-0", &pid.to_string()])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success())
     }
 }
 
@@ -150,6 +174,26 @@ pub fn pid_of(dir: &Path) -> Option<u32> {
 /// Whether the session folder `dir` holds a session that runs now.
 pub fn running(dir: &Path) -> bool {
     status_of(dir).is_none() && pid_of(dir).is_some_and(pid_alive)
+}
+
+/// Ends the host of `dir` and the agent in it at once, including a program that stopped answering.
+/// The panel starts the host as the leader of its own process group, so the signal takes the whole
+/// group: the host, the agent and anything the agent started.
+pub fn kill(dir: &Path) {
+    let Some(pid) = pid_of(dir) else { return };
+    let quiet = |command: &mut std::process::Command| {
+        command.stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+        let _ = command.status();
+    };
+    #[cfg(unix)]
+    {
+        quiet(std::process::Command::new("kill").args(["-KILL", &format!("-{pid}")]));
+        quiet(std::process::Command::new("kill").args(["-KILL", &pid.to_string()]));
+    }
+    #[cfg(not(unix))]
+    {
+        quiet(std::process::Command::new("taskkill").args(["/PID", &pid.to_string(), "/T", "/F"]));
+    }
 }
 
 /// Keeps `out.log` at [`LOG_LIMIT`] bytes: a session that prints megabytes for hours leaves the
@@ -172,16 +216,25 @@ fn trim_log(path: &Path) {
     let _ = std::fs::write(path, &tail);
 }
 
-/// The terminal's answer to the query at the start of `bytes`: how many bytes the query takes and
-/// the reply to write back. `None` for output that is no query, and for the kitty keyboard query
-/// (`ESC [ ? u`), which stays unanswered so the program keeps the classic keys the panel sends.
-fn query_at(bytes: &[u8], cursor: &mut dyn FnMut() -> (u16, u16)) -> Option<(usize, Vec<u8>)> {
+/// What the terminal says back to the output at the start of a read.
+enum Answer {
+    /// A whole query of `len` bytes, and the reply to send.
+    Whole { len: usize, reply: Vec<u8> },
+    /// The start of a query whose end is in a later read.
+    Waiting,
+    /// No query starts here.
+    Plain,
+}
+
+/// The answer to the query at the start of `bytes`. The kitty keyboard query (`ESC [ ? u`) is no
+/// query here, so it gets no reply and the program keeps the classic keys the panel sends.
+fn answer_at(bytes: &[u8], cursor: &mut dyn FnMut() -> (u16, u16)) -> Answer {
     const DA1: &[u8] = b"\x1b[?62;22c";
     const DA2: &[u8] = b"\x1b[>1;1;0c";
     const NAME: &[u8] = b"\x1bP>|filmcraft\x1b\\";
     const BACKGROUND: &[u8] = b"\x1b]11;rgb:1e1e/1e1e/1e1e\x1b\\";
     const FOREGROUND: &[u8] = b"\x1b]10;rgb:e5e5/e5e5/e5e5\x1b\\";
-    let table: [(&[u8], &[u8]); 10] = [
+    let answers: [(&[u8], &[u8]); 10] = [
         (b"\x1b[0c", DA1),
         (b"\x1b[c", DA1),
         (b"\x1b[>0c", DA2),
@@ -193,38 +246,50 @@ fn query_at(bytes: &[u8], cursor: &mut dyn FnMut() -> (u16, u16)) -> Option<(usi
         (b"\x1b]10;?\x07", FOREGROUND),
         (b"\x1b]10;?\x1b\\", FOREGROUND),
     ];
-    for (query, reply) in table {
+    for (query, reply) in answers {
         if bytes.starts_with(query) {
-            return Some((query.len(), reply.to_vec()));
+            return Answer::Whole { len: query.len(), reply: reply.to_vec() };
+        }
+        if query.starts_with(bytes) {
+            return Answer::Waiting;
         }
     }
     // Where the cursor is, in the screen the host keeps. A shell asks this before it reads keys and
     // waits for the answer, so a Shell tab that did not answer it took no key at all.
-    if bytes.starts_with(b"\x1b[6n") {
+    const CURSOR: &[u8] = b"\x1b[6n";
+    if bytes.starts_with(CURSOR) {
         let (row, col) = cursor();
-        return Some((4, format!("\x1b[{};{}R", row.saturating_add(1), col.saturating_add(1)).into_bytes()));
+        let reply = format!("\x1b[{};{}R", row.saturating_add(1), col.saturating_add(1));
+        return Answer::Whole { len: CURSOR.len(), reply: reply.into_bytes() };
     }
-    // A terminfo query (`ESC P + q <hex>`): this terminal has no such entry, which the query's own
-    // form reports as "not supported".
-    let rest = bytes.strip_prefix(b"\x1bP+q")?;
-    let end = rest.windows(2).position(|pair| pair == b"\x1b\\".as_slice())?;
-    let mut reply = b"\x1bP0+r".to_vec();
-    reply.extend_from_slice(&rest[..end]);
-    reply.extend_from_slice(b"\x1b\\");
-    Some((3 + end + 2, reply))
+    if CURSOR.starts_with(bytes) {
+        return Answer::Waiting;
+    }
+    // A terminfo query (`ESC P + q <hex> ESC \`): this terminal has no such entry, which the
+    // query's own form reports as "not supported".
+    const TERMINFO: &[u8] = b"\x1bP+q";
+    if let Some(rest) = bytes.strip_prefix(TERMINFO) {
+        if let Some(end) = rest.windows(2).position(|pair| pair == b"\x1b\\".as_slice()) {
+            let mut reply = b"\x1bP0+r".to_vec();
+            reply.extend_from_slice(&rest[..end]);
+            reply.extend_from_slice(b"\x1b\\");
+            return Answer::Whole { len: TERMINFO.len() + end + 2, reply };
+        }
+        // A query that never ends is no query: do not hold on to it forever.
+        return if bytes.len() < 64 { Answer::Waiting } else { Answer::Plain };
+    }
+    if TERMINFO.starts_with(bytes) {
+        return Answer::Waiting;
+    }
+    Answer::Plain
 }
 
-/// The bytes the terminal sends back: the answers to every query in `bytes`, and to none twice from
-/// the same query: each question is answered as often as it is asked, because a shell asks again
-/// before every prompt and waits each time. `tail` keeps the last bytes of an earlier read, so a
-/// query split across two reads is still answered. `cursor` gives the position the screen has now.
-pub fn terminal_replies(tail: &mut Vec<u8>, bytes: &[u8], cursor: &mut dyn FnMut() -> (u16, u16)) -> Vec<u8> {
-    /// Bytes held back for a query split across two reads.
-    const OVERLAP: usize = 32;
-    let mut scan = std::mem::take(tail);
-    // The bytes of an earlier read were answered then; only a query they hold the start of is
-    // answered now, once its end arrives.
-    let old = scan.len();
+/// The bytes the terminal sends back: the answer to every query in `bytes`, each as often as it is
+/// asked, because a shell asks again before every prompt and waits each time. `pending` keeps the
+/// start of a query split across two reads until its end arrives. `cursor` gives the position the
+/// screen has now.
+pub fn terminal_replies(pending: &mut Vec<u8>, bytes: &[u8], cursor: &mut dyn FnMut() -> (u16, u16)) -> Vec<u8> {
+    let mut scan = std::mem::take(pending);
     scan.extend_from_slice(bytes);
     let mut replies = Vec::new();
     let mut at = 0;
@@ -233,18 +298,17 @@ pub fn terminal_replies(tail: &mut Vec<u8>, bytes: &[u8], cursor: &mut dyn FnMut
             at += 1;
             continue;
         }
-        match query_at(&scan[at..], cursor) {
-            Some((len, reply)) => {
-                if at + len > old {
-                    replies.extend_from_slice(&reply);
-                }
+        match answer_at(&scan[at..], cursor) {
+            Answer::Whole { len, reply } => {
+                replies.extend(reply);
                 at += len;
             }
-            None => at += 1,
+            // The end of the query is in the next read: keep it from here.
+            Answer::Waiting => break,
+            Answer::Plain => at += 1,
         }
     }
-    let keep = scan.len().saturating_sub(OVERLAP);
-    tail.extend_from_slice(&scan[keep..]);
+    pending.extend_from_slice(&scan[at..]);
     replies
 }
 
@@ -274,6 +338,11 @@ fn make_fifo(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The time now, in unix seconds.
+fn seconds() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|since| since.as_secs()).unwrap_or(0)
+}
+
 /// Reads the control fifo `path` into `tx` until it closes; a bad line is skipped.
 fn read_controls(path: PathBuf, tx: Sender<Control>) {
     let Ok(mut fifo) = std::fs::OpenOptions::new().read(true).write(true).open(&path) else { return };
@@ -287,10 +356,10 @@ fn read_controls(path: PathBuf, tx: Sender<Control>) {
                 while let Some(at) = pending.iter().position(|byte| *byte == b'\n') {
                     let line: Vec<u8> = pending.drain(..=at).collect();
                     let text = String::from_utf8_lossy(&line);
-                    if let Some(control) = Control::parse(text.trim()) {
-                        if tx.send(control).is_err() {
-                            return;
-                        }
+                    if let Some(control) = Control::parse(text.trim())
+                        && tx.send(control).is_err()
+                    {
+                        return;
                     }
                 }
             }
@@ -298,17 +367,26 @@ fn read_controls(path: PathBuf, tx: Sender<Control>) {
     }
 }
 
-/// Sends the keys the panel writes into `in.fifo` to the agent.
-fn pump_input(path: PathBuf, master: Arc<Mutex<Box<dyn Write + Send>>>) {
+/// Sends the keys the panel writes into `in.fifo` to the agent's writer thread. The queue never
+/// blocks this thread: keys pressed at a program that stopped reading them are dropped, and the
+/// `state` file says so, rather than holding the session.
+fn pump_input(path: PathBuf, out: SyncSender<Vec<u8>>, queued: Arc<AtomicUsize>) {
     let Ok(mut fifo) = std::fs::OpenOptions::new().read(true).write(true).open(&path) else { return };
     let mut chunk = [0u8; 8192];
     loop {
         match fifo.read(&mut chunk) {
             Ok(0) | Err(_) => return,
             Ok(n) => {
-                let Ok(mut writer) = master.lock() else { return };
-                if writer.write_all(&chunk[..n]).is_err() || writer.flush().is_err() {
-                    return;
+                queued.fetch_add(1, Ordering::Relaxed);
+                match out.try_send(chunk[..n].to_vec()) {
+                    Ok(()) => {}
+                    Err(std::sync::mpsc::TrySendError::Full(_)) => {
+                        queued.fetch_sub(1, Ordering::Relaxed);
+                    }
+                    Err(std::sync::mpsc::TrySendError::Disconnected(_)) => {
+                        queued.fetch_sub(1, Ordering::Relaxed);
+                        return;
+                    }
                 }
             }
         }
@@ -351,7 +429,7 @@ pub fn main(dir: PathBuf) -> i32 {
             command.env("NODE_OPTIONS", if inherited.trim().is_empty() { limit } else { format!("{inherited} {limit}") });
         }
     }
-    let Ok(pair) = native_pty_system().openpty(PtySize { rows: 30, cols: 120, pixel_width: 0, pixel_height: 0 }) else {
+    let Ok(pair) = native_pty_system().openpty(PtySize { rows: START_ROWS, cols: START_COLS, pixel_width: 0, pixel_height: 0 }) else {
         eprintln!("{NAME}: no terminal");
         let _ = std::fs::write(dir.join(files::STATUS), b"exited 125\n");
         return 125;
@@ -381,12 +459,30 @@ pub fn main(dir: PathBuf) -> i32 {
     };
     let _ = std::fs::write(dir.join(files::PID), std::process::id().to_string());
     let _ = std::fs::remove_file(dir.join(files::STATUS));
-    let writer: Arc<Mutex<Box<dyn Write + Send>>> = Arc::new(Mutex::new(writer));
+    // One thread owns the terminal's writer. A program that stopped reading its input fills the
+    // terminal's buffer, and a write then waits for it; only this thread waits, so the log, the
+    // controls and the window keep moving, and the session never holds the app.
+    let (out_tx, out_rx) = std::sync::mpsc::sync_channel::<Vec<u8>>(64);
+    let queued = Arc::new(AtomicUsize::new(0));
+    let queued_for_writer = Arc::clone(&queued);
+    std::thread::spawn(move || {
+        let mut writer = writer;
+        while let Ok(bytes) = out_rx.recv() {
+            let written = writer.write_all(&bytes).is_ok() && writer.flush().is_ok();
+            queued_for_writer.fetch_sub(1, Ordering::Relaxed);
+            if !written {
+                return;
+            }
+        }
+    });
     // What the screen holds now: the cursor position the host reports when a program asks.
     let screen: Arc<Mutex<Parser>> = Arc::new(Mutex::new(Parser::new(nonzero(START_ROWS), nonzero(START_COLS), 0)));
     let log = dir.join(files::OUT);
-    let replier = Arc::clone(&writer);
+    // When the program last printed anything: keys that wait after a long silence mean it stopped.
+    let quiet = Arc::new(AtomicU64::new(seconds()));
+    let quiet_for_reader = Arc::clone(&quiet);
     let screen_for_reader = Arc::clone(&screen);
+    let replies_out = out_tx.clone();
     std::thread::spawn(move || {
         let mut buffer = [0u8; 8192];
         let mut tail = Vec::new();
@@ -398,36 +494,45 @@ pub fn main(dir: PathBuf) -> i32 {
             match reader.read(&mut buffer) {
                 Ok(0) | Err(_) => return,
                 Ok(n) => {
+                    quiet_for_reader.store(seconds(), Ordering::Relaxed);
                     let bytes = &buffer[..n];
                     append_log(&log, bytes);
                     if let Ok(mut parser) = screen_for_reader.lock() {
                         parser.process(bytes);
                     }
-                    // A shell waits for these answers before it shows its prompt and reads keys.
+                    // A shell waits for these answers before it shows its prompt and reads keys. The
+                    // answers drop rather than hold the read when the program is not taking them.
                     let replies = terminal_replies(&mut tail, bytes, &mut cursor);
                     if !replies.is_empty() {
-                        let Ok(mut writer) = replier.lock() else { return };
-                        if writer.write_all(&replies).is_err() || writer.flush().is_err() {
-                            return;
-                        }
+                        let _ = replies_out.try_send(replies);
                     }
                 }
             }
         }
     });
-    let input_master = Arc::clone(&writer);
-    std::thread::spawn(move || pump_input(input, input_master));
+    let input_queued = Arc::clone(&queued);
+    std::thread::spawn(move || pump_input(input, out_tx, input_queued));
     let (ctl_tx, ctl_rx): (Sender<Control>, Receiver<Control>) = std::sync::mpsc::channel();
     let controls = control.clone();
     std::thread::spawn(move || read_controls(controls, ctl_tx));
-    let _master: Box<dyn MasterPty + Send> = pair.master;
+    let master: Box<dyn MasterPty + Send> = pair.master;
+    // The `state` file says whether the program still takes its keys, so the panel can show a session
+    // that answers from one that stopped, and offer to end it.
+    let state = dir.join(files::STATE);
+    let _ = std::fs::write(&state, b"ok\n");
+    let mut state_at = std::time::Instant::now();
     let code: i32 = loop {
         if let Ok(Some(status)) = child.try_wait() {
             break status.exit_code() as i32;
         }
+        if state_at.elapsed() >= Duration::from_secs(1) {
+            state_at = std::time::Instant::now();
+            let silent = seconds().saturating_sub(quiet.load(Ordering::Relaxed));
+            let _ = std::fs::write(&state, format!("{}\n", activity(queued.load(Ordering::Relaxed), silent)));
+        }
         match ctl_rx.recv_timeout(Duration::from_millis(250)) {
             Ok(Control::Resize { rows, cols }) => {
-                let _ = _master.resize(PtySize { rows: rows.max(1), cols: cols.max(1), pixel_width: 0, pixel_height: 0 });
+                let _ = master.resize(PtySize { rows: rows.max(1), cols: cols.max(1), pixel_width: 0, pixel_height: 0 });
                 if let Ok(mut parser) = screen.lock() {
                     parser.set_size(nonzero(rows), nonzero(cols));
                 }
@@ -450,6 +555,31 @@ pub fn main(dir: PathBuf) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A program that stopped taking its keys says so, and the panel can tell that from a program that
+    /// is only thinking.
+    #[test]
+    fn a_session_that_stopped_taking_keys_says_so() {
+        assert_eq!(activity(0, 0), "ok", "nothing waits on the program");
+        assert_eq!(activity(3, QUIET_LIMIT - 1), "ok", "keys that wait while the program prints are normal");
+        assert_eq!(activity(3, QUIET_LIMIT), "waiting");
+        let folder = tempfile::tempdir().unwrap();
+        assert!(!waiting(folder.path()), "a host without a state file does not claim to wait");
+        std::fs::write(folder.path().join(files::STATE), "waiting\n").unwrap();
+        assert!(waiting(folder.path()));
+        std::fs::write(folder.path().join(files::STATE), "ok\n").unwrap();
+        assert!(!waiting(folder.path()));
+    }
+
+    /// Ending a session that already went away is harmless: a stale pid is no process.
+    #[test]
+    fn ending_a_session_that_is_gone_does_nothing() {
+        let folder = tempfile::tempdir().unwrap();
+        kill(folder.path());
+        std::fs::write(folder.path().join(files::PID), "4294967294").unwrap();
+        kill(folder.path());
+        assert!(!pid_alive(4_294_967_294));
+    }
 
     #[test]
     fn a_session_meta_survives_a_round_trip() {
@@ -503,6 +633,10 @@ mod tests {
         let mut tail = Vec::new();
         assert!(terminal_replies(&mut tail, b"\x1b[", &mut cursor).is_empty());
         assert_eq!(terminal_replies(&mut tail, b"0c", &mut cursor).as_slice(), b"\x1b[?62;22c");
+        // A lone ESC waits for the rest of its query.
+        let mut tail = Vec::new();
+        assert!(terminal_replies(&mut tail, b"\x1b", &mut cursor).is_empty());
+        assert_eq!(terminal_replies(&mut tail, b"[0c", &mut cursor).as_slice(), b"\x1b[?62;22c");
         // The kitty keyboard query stays unanswered: the panel sends the classic keys.
         let mut tail = Vec::new();
         assert!(terminal_replies(&mut tail, b"\x1b[?u", &mut cursor).is_empty());

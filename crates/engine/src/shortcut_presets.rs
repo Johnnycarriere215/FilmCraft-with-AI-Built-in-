@@ -26,7 +26,9 @@ pub const FILMCRAFT_PANEL: &[Entry] = &[
 
 /// Premiere Pro's default keyboard (macOS) mapped onto FilmCraft commands. FilmCraft Default takes
 /// every entry whose command has no shortcut yet and whose key is free (the shortcut audit);
-/// the "Premiere Pro Compatible" preset applies all of them.
+/// the "Premiere Pro Compatible" preset applies all of them, and it is the preset a fresh install
+/// starts on (`shortcuts::Shortcuts`). The keys were checked against Adobe's "Default keyboard
+/// shortcuts" page (macOS column).
 pub const PREMIERE: &[Entry] = &[
     // Tools
     ("tool.selection", "V", ""),
@@ -52,15 +54,16 @@ pub const PREMIERE: &[Entry] = &[
     ("multicam.selectCamera7", "7", ""),
     ("multicam.selectCamera8", "8", ""),
     ("multicam.selectCamera9", "9", ""),
-    ("multicam.cutToCamera1", "Ctrl+1", ""),
-    ("multicam.cutToCamera2", "Ctrl+2", ""),
-    ("multicam.cutToCamera3", "Ctrl+3", ""),
-    ("multicam.cutToCamera4", "Ctrl+4", ""),
-    ("multicam.cutToCamera5", "Ctrl+5", ""),
-    ("multicam.cutToCamera6", "Ctrl+6", ""),
-    ("multicam.cutToCamera7", "Ctrl+7", ""),
-    ("multicam.cutToCamera8", "Ctrl+8", ""),
-    ("multicam.cutToCamera9", "Ctrl+9", ""),
+    // Cut to Camera is Cmd+1…9 on macOS (Adobe's multi-camera keys), not the Control key.
+    ("multicam.cutToCamera1", "Cmd+1", ""),
+    ("multicam.cutToCamera2", "Cmd+2", ""),
+    ("multicam.cutToCamera3", "Cmd+3", ""),
+    ("multicam.cutToCamera4", "Cmd+4", ""),
+    ("multicam.cutToCamera5", "Cmd+5", ""),
+    ("multicam.cutToCamera6", "Cmd+6", ""),
+    ("multicam.cutToCamera7", "Cmd+7", ""),
+    ("multicam.cutToCamera8", "Cmd+8", ""),
+    ("multicam.cutToCamera9", "Cmd+9", ""),
     ("multicam.recordToggle", "0", ""),
     ("multicam.toggleView", "Shift+0", ""),
     // Application
@@ -105,7 +108,9 @@ pub const PREMIERE: &[Entry] = &[
     ("sequence.matchFrame", "F", ""),
     ("sequence.addEdit", "Cmd+K", ""),
     ("sequence.addEditAllTracks", "Cmd+Shift+K", ""),
-    ("trim.edit", "Shift+T", ""),
+    // Premiere's Sequence ▸ Trim Edit is Cmd+T on macOS, and it runs in Trim mode: in the Timeline, where New
+    // Text's Cmd+T is not.
+    ("trim.edit", "Cmd+T", "Timeline"),
     ("trim.extendToPlayhead", "E", ""),
     ("sequence.applyVideoTransition", "Cmd+D", ""),
     ("sequence.applyAudioTransition", "Cmd+Shift+D", ""),
@@ -135,15 +140,22 @@ pub const PREMIERE: &[Entry] = &[
     ("sequence.reverseMatchFrame", "Shift+R", ""),
     ("sequence.goToNextGap", "Shift+;", ""),
     ("sequence.goToPrevGap", "Alt+;", ""),
-    ("sequence.makeSubsequence", "Shift+U", ""),
-    // Window
+    // Premiere's Make Subsequence shares Cmd+U with Clip ▸ Make Subclip; in the Timeline the selection makes a
+    // subsequence, elsewhere the clip makes a subclip, as Premiere's menus behave.
+    ("sequence.makeSubsequence", "Cmd+U", "Timeline"),
+    // Window: the workspace slots are Premiere's (All Panels 1, Assembly 2, Audio 3, Captions and Graphics 4,
+    // Color 5, Editing 6, Effects 7, Essential 8, Learning 9, Reset 0). FilmCraft has no Essential workspace, so
+    // its own Review workspace keeps slot 8.
     ("window.workspace.reset", "Alt+Shift+0", ""),
-    ("window.workspace.editing", "Alt+Shift+1", ""),
+    ("window.workspace.allpanels", "Alt+Shift+1", ""),
     ("window.workspace.assembly", "Alt+Shift+2", ""),
-    ("window.workspace.color", "Alt+Shift+3", ""),
-    ("window.workspace.effects", "Alt+Shift+4", ""),
-    ("window.workspace.audio", "Alt+Shift+5", ""),
-    ("window.workspace.captionsandgraphics", "Alt+Shift+6", ""),
+    ("window.workspace.audio", "Alt+Shift+3", ""),
+    ("window.workspace.captionsandgraphics", "Alt+Shift+4", ""),
+    ("window.workspace.color", "Alt+Shift+5", ""),
+    ("window.workspace.editing", "Alt+Shift+6", ""),
+    ("window.workspace.effects", "Alt+Shift+7", ""),
+    ("window.workspace.review", "Alt+Shift+8", ""),
+    ("window.workspace.learning", "Alt+Shift+9", ""),
     ("window.panel.Project", "Shift+1", ""),
     ("window.panel.Source", "Shift+2", ""),
     ("window.panel.Timeline", "Shift+3", ""),
@@ -242,20 +254,18 @@ pub const PREMIERE: &[Entry] = &[
     ("panel.selectFindBox", "Shift+F", ""),
     ("playback.inToOutPreroll", "Shift+Space", ""),
     ("playback.toOut", "Ctrl+Space", ""),
-    ("sequence.revealNested", "Cmd+Alt+F", ""),
+    ("sequence.revealNested", "Shift+T", ""),
     ("timeline.selectClipAtPlayhead", "D", ""),
     ("timeline.selectNextClip", "Cmd+Down", ""),
     ("timeline.selectPrevClip", "Cmd+Up", ""),
     ("window.nextPanel", "Ctrl+Shift+.", ""),
     ("window.prevPanel", "Ctrl+Shift+,", ""),
-    ("timeline.toggleAllAudioTargets", "Cmd+9", ""),
-    ("timeline.toggleAllSourceAudio", "Cmd+Alt+9", ""),
-    ("timeline.toggleAllSourceVideo", "Cmd+Alt+0", ""),
-    ("timeline.toggleAllVideoTargets", "Cmd+0", ""),
+    // The Timeline panel's targeting keys: Cmd+9 is Cut to Camera 9 away from the Timeline.
+    ("timeline.toggleAllAudioTargets", "Cmd+9", "Timeline"),
+    ("timeline.toggleAllSourceAudio", "Cmd+Alt+9", "Timeline"),
+    ("timeline.toggleAllSourceVideo", "Cmd+Alt+0", "Timeline"),
+    ("timeline.toggleAllVideoTargets", "Cmd+0", "Timeline"),
     ("audio.toggleScrubbing", "Shift+S", ""),
-    ("window.workspace.learning", "Alt+Shift+7", ""),
-    ("window.workspace.review", "Alt+Shift+8", ""),
-    ("window.workspace.allpanels", "Alt+Shift+9", ""),
     ("view.programZoom100", "Cmd+Shift+1", ""),
     ("view.programZoomFit", "Cmd+Shift+0", ""),
     ("view.sourceZoom100", "Cmd+Alt+Shift+1", ""),

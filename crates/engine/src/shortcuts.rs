@@ -785,6 +785,15 @@ impl Shortcuts {
         self.current = Arc::new(merged);
     }
 
+    /// A fresh install, and a saved profile that names no set, start on the Premiere preset: its keys are the ones
+    /// an editor coming to FilmCraft knows. A saved choice is kept as it is.
+    fn premiere_unless_chosen(&mut self) {
+        let chosen = self.profiles.get(self.profiles.active(), &self.builtins).is_some();
+        if !chosen {
+            let _ = self.profiles.select(PREMIERE_PRESET, &self.builtins);
+        }
+    }
+
     /// Rebuild the catalog, the built-in sets and the keymap after the commands changed. Returns whether a saved set
     /// lost a key to a command that is known now ([`Self::clean_sets`]).
     fn rebuild(&mut self) -> bool {
@@ -792,6 +801,7 @@ impl Shortcuts {
         let catalog = self.catalog_for(platform);
         self.builtins = builtin_sets(&catalog, platform);
         self.profiles.reconcile(&self.builtins);
+        self.premiere_unless_chosen();
         let cleaned = self.clean_sets();
         let active = self.profiles.active_overrides(&self.builtins).clone();
         self.keymap = Keymap::new(catalog, scopes(), platform).with_overrides(active);
@@ -823,6 +833,7 @@ impl Shortcuts {
     fn adopt(&mut self, profiles: Profiles, save: bool) {
         self.profiles = profiles;
         self.profiles.reconcile(&self.builtins);
+        self.premiere_unless_chosen();
         self.clean_sets();
         let overrides = self.profiles.active_overrides(&self.builtins).clone();
         self.committed_mut().set_overrides(overrides);

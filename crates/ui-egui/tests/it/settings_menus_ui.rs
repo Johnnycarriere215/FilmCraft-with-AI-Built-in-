@@ -46,7 +46,13 @@ fn track_sizes(d: &Driver) -> craft::timeline::ui::stack::TrackSizes {
     let system = craft::ui::runtime::env::system_appearance(ctx);
     let root = filmcraft_ui_egui::appearance::app_root_env(app, &system);
     let themes = craft::theme::builtins();
-    let theme = themes.iter().find(|theme| &theme.id == root.theme_id()).expect("the app shows a built-in theme");
+    // A saved library theme (the default look of a theme library, or the desktop's) is not one of the crate's
+    // built-ins; its sizes then resolve from the suite's default theme, as the runtime does for an id it does
+    // not know, so the test reads the same sizes on any machine.
+    let theme = [root.theme_id().as_str(), craft::theme::SUITE_DEFAULT]
+        .into_iter()
+        .find_map(|id| themes.iter().find(|theme| theme.id.as_str() == id))
+        .unwrap_or(&themes[0]);
     // the headless window installs no app id, so no app's pins
     let tokens = craft::ui::style::UiTokens::of_theme(theme, root.appearance(ctx), None, &root.sizes);
     craft::timeline::ui::stack::TrackSizes::of(&tokens)

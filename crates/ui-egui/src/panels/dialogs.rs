@@ -139,6 +139,8 @@ pub fn show(app: &mut FilmcraftApp, ctx: &egui::Context) {
     super::clip_mismatch::poll(app, ctx);
     super::recovery::poll(app, ctx);
     super::audio_fx_editor::poll(app, ctx);
+    #[cfg(feature = "music-browser")]
+    super::music_browser::poll(app, ctx);
     super::voiceover::poll(app, ctx);
     super::project_dialogs::pump(app, ctx);
     super::media_browser::columns::pump(app, ctx);

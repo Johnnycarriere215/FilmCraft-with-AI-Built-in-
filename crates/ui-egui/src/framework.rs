@@ -378,7 +378,12 @@ fn declare_canvas(ctx: &Context, id: Id) -> bool {
 /// Timeline and the Agent panel may both show, and each is a canvas of its own.
 pub fn canvas_declarations(ctx: &Context) -> Vec<Id> {
     let key = pass_key(ctx);
-    ctx.data(|data| data.get_temp::<Vec<(u64, Id)>>(declared_canvases_id())).unwrap_or_default().into_iter().filter(|(pass, _)| *pass == key).map(|(_, id)| id).collect()
+    ctx.data(|data| data.get_temp::<Vec<(u64, Id)>>(declared_canvases_id()))
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|(pass, _)| *pass == key)
+        .map(|(_, id)| id)
+        .collect()
 }
 
 /// Registers the app's own egui view `id`, drawn in this pass, as the window's document canvas. Tab stays in

@@ -45,6 +45,9 @@ pub(crate) mod monitor_transport;
 pub mod monitor_view;
 pub mod motion_path;
 pub mod multicam;
+/// The Internet Archive music browser: a personal build only (`music-browser`, off by default).
+#[cfg(feature = "music-browser")]
+pub mod music_browser;
 pub(crate) mod new_project;
 pub mod notes;
 pub mod panel_state;

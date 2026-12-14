@@ -15,6 +15,14 @@ commands (frames, panels, monitor zoom, Project and Text panel navigation) run t
 `menus::invoke`. Both are reachable by id from the CLI (`filmcraft-cli exec <id>`), the control
 channel (`engine.execute` / `ui.menu.invoke`) and MCP (`command_run`).
 
+A fresh install starts on this preset. Edit ▸ Keyboard Shortcuts… switches to FilmCraft Default or
+another set, and a saved choice stays when the app starts again. The keys were checked against
+Adobe's *Default keyboard shortcuts* page (macOS column): Sequence ▸ Trim Edit is ⌘T, Make
+Subsequence is ⌘U in the Timeline (it shares the key with Clip ▸ Make Subclip, as Premiere's menus
+do), and the workspaces take Premiere's slots (All Panels ⌥⇧1, Assembly ⌥⇧2, Audio ⌥⇧3, Captions and
+Graphics ⌥⇧4, Color ⌥⇧5, Editing ⌥⇧6, Effects ⌥⇧7, Learning ⌥⇧9, Reset ⌥⇧0). FilmCraft has no
+Essential workspace, so its Review workspace keeps slot 8, the one Premiere gives Essential.
+
 Tests: `crates/engine/src/keyboard_tests.rs` (no key used twice in one scope; behaviour of the
 keyboard commands, with undo) and `crates/ui-egui/tests/it/keyboard_ui.rs` (no dangling ids in the
 tables, no conflicts in FilmCraft Default or the Premiere preset, keys pressed in the headless app).
@@ -68,6 +76,7 @@ Tests: `crates/engine/src/marker_color_commands.rs` and
 
 | Premiere command (key, scope) | Reason |
 |---|---|
+| Essential workspace (⌥⇧8) | FilmCraft has no Essential workspace; its Review workspace keeps slot 8. |
 | Generative Media Tool (⇧V) | Adobe Firefly cloud generation; not part of FilmCraft. |
 | Add to object / Subtract from object (⌘= / ⌘-) | Refine an AI object mask (Object Mask tool); FilmCraft has no AI object masks. |
 | Change Draw Mode (⌥⌘L) | Premiere's shape draw modes for the Pen/shape tools; FilmCraft's shape tools have no draw modes. |

@@ -147,6 +147,50 @@ An unrecognized name uses linear. When `interp` is omitted, `effects.setParam` i
 key's interpolation if there is one, provided the new key was inserted without `keyframe: true`. Other
 new keys start as linear. Use `effects.setInterpolation` with `interpolation` to change an existing key.
 
+### Audio effects in one call
+
+`audioFx.*` adds a tuned audio effect to a clip in one call and one undo step, so an agent does not
+need `effects.apply` plus a `effects.setParam` for every knob. Each answers
+`{"clip": id, "index": n, "effect": id}`: `index` is where the effect landed, for `effects.setParam`
+and `effects.remove`. Every value is checked before the edit, so a refused call leaves no effect.
+
+| Command | Params | What it adds |
+|---|---|---|
+| `audioFx.list` | `{category?}` | Every audio effect with its parameters (id, label, range, unit, options, default) and its presets. Start here. |
+| `audioFx.add` | `{clip?, effect, preset?, params?}` | Any audio effect by id or label, with a preset and parameter values. |
+| `audioFx.eq` | `{clip?, preset?, low?, mid?, high?, freqLow?, freqMid?, freqHigh?}` | The Equalizer: three bands in dB, or `dialogue`, `podcast`, `music`, `warm`, `bright`, `flat`. |
+| `audioFx.reverb` | `{clip?, space?, mix?, predelay?, width?, gain?}` | The reverb in one of seven spaces: `small-room`, `medium-room`, `large-hall` (the default), `cathedral`, `plate`, `ambience`, `vocal-booth`. |
+| `audioFx.gate` | `{clip?, threshold?, attack?, release?, hold?}` | The noise gate, switched on. |
+| `audioFx.compress` | `{clip?, threshold?, ratio?, attack?, release?, makeup?}` | The compressor, switched on. |
+
+`clip` is optional: without it the command takes the first selected clip, and a selected picture
+clip goes to its linked audio, as `effects.apply` does. Ranges are the effect's own, so a value
+outside them is clamped; a band or space that does not exist is an error that lists the ones that do.
+
+```sh
+filmcraft-cli execute '{"id":"audioFx.eq","params":{"preset":"dialogue"}}'
+filmcraft-cli execute '{"id":"audioFx.reverb","params":{"space":"plate","mix":45}}'
+filmcraft-cli execute '{"id":"audioFx.compress","params":{"threshold":-24,"ratio":3}}'
+```
+
+### Colour, in three calls
+
+Color Grading carries about fifty parameters. Three commands reach the ones a grade usually needs:
+
+- `color.controls` lists the sliders an agent may set (`id`, label, range, unit, default) and the named
+  filters.
+- `color.adjust {"exposure": 0.7, "contrast": 20, "saturation": 110}` sets any of `exposure`,
+  `contrast`, `highlights`, `shadows`, `whites`, `blacks`, `temperature`, `tint`, `saturation` and
+  `vibrance`, in one undo step. It adds Color Grading when the clip has none. A value outside its range
+  is an error that names the control and the range, and changes nothing.
+- `color.filter {"name": "Teal & Orange", "strength": 80}` applies a named look; `strength` runs 0 to
+  100 and defaults to 100. `color.filters` lists the names with a line on each. Words work too:
+  `black and white` is `Monochrome`, `cinematic` is `Teal & Orange`, `film` is `Warm Film`.
+
+`clip` defaults to the first selected video clip, as with every `lumetri.*` command. Render a frame to
+see the grade, and `edit.undo` takes it back. For what these do not cover (LUTs, curves, wheels,
+vignette), use `lumetri.*` and `effects.setParam`.
+
 ### From an installed release
 
 The release packages ship `filmcraft-cli` alongside the desktop app, so no build is needed:

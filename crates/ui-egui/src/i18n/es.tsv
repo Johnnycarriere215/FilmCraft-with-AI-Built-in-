@@ -3801,3 +3801,41 @@
 	AV1 3840×2160, VBR 1 pass, 35 Mbps target, AAC 320 kbps	AV1 3840×2160, VBR 1 paso, objetivo 35 Mbps, AAC 320 kbps
 	The clip's effects changed while the LUT was chosen; the LUT was not set.	Los efectos del clip cambiaron mientras se elegía la LUT; la LUT no se aplicó.
 	Eyedropper: the clip's effects changed; arm it again	Cuentagotas: los efectos del clip cambiaron; vuelva a activarlo
+	Added {name}	Se añadió {name}
+	Added {name} to {track} at {db} dB.	Se añadió {name} a {track} a {db} dB.
+	Archive search	Buscar en el archivo
+	Audio files	Archivos de audio
+	Could not make {folder}: {error}	No se pudo crear {folder}: {error}
+	Could not start curl: {error}	No se pudo iniciar curl: {error}
+	Downloaded {name}, but the import failed: {error}	Se descargó {name}, pero la importación falló: {error}
+	Downloaded {name}. Add it from the Project panel.	Se descargó {name}. Añádelo desde el panel Proyecto.
+	Downloading {file}…	Descargando {file}…
+	Imported {name}. Open a sequence to place it.	Se importó {name}. Abre una secuencia para colocarlo.
+	Imported {name}. Place it from the Project panel.	Se importó {name}. Colócalo desde el panel Proyecto.
+	Items	Elementos
+	Music Browser	Navegador de música
+	Music from the Internet Archive. Check each item's licence before you publish.	Música de Internet Archive. Comprueba la licencia de cada elemento antes de publicar.
+	No audio file this browser can add.	Ningún archivo de audio que este navegador pueda añadir.
+	No music found. Try another word.	No se encontró música. Prueba otra palabra.
+	Open an item first.	Abre primero un elemento.
+	Reading the audio files of “{title}”…	Leyendo los archivos de audio de «{title}»…
+	Search the archive for background music.	Busca música de fondo en el archivo.
+	Searching the archive for “{query}”…	Buscando «{query}» en el archivo…
+	The archive did not answer.	El archivo no respondió.
+	The archive's answer has no items.	La respuesta del archivo no tiene elementos.
+	The archive's answer is not readable: {error}	La respuesta del archivo no se puede leer: {error}
+	The download could not take its name: {error}	La descarga no pudo tomar su nombre: {error}
+	The download did not finish.	La descarga no terminó.
+	The download is empty.	La descarga está vacía.
+	The item's answer is not readable: {error}	La respuesta del elemento no se puede leer: {error}
+	The request stopped.	La petición se detuvo.
+	This item has no audio file this browser can add: choose another.	Este elemento no tiene ningún archivo de audio que este navegador pueda añadir: elige otro.
+	This item lists no files. It may be removed or private.	Este elemento no muestra archivos. Puede que se haya eliminado o sea privado.
+	This item plays only on the archive: choose another.	Este elemento solo se reproduce en el archivo: elige otro.
+	Type a word and press Search.	Escribe una palabra y pulsa Buscar.
+	Type a word to search for.	Escribe una palabra para buscar.
+	{n} audio files. Click one to add it to the sequence.	{n} archivos de audio. Haz clic en uno para añadirlo a la secuencia.
+	{n} downloads	{n} descargas
+	{n} items. Open one to see its tracks.	{n} elementos. Abre uno para ver sus pistas.
+	{size} MB	{size} MB
+	← Results	← Resultados

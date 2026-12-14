@@ -9,7 +9,7 @@
 use std::sync::Arc;
 
 use craft::behavior::DockSide;
-use craft::behavior::dock::{Action, Layout, Node, Permissions};
+use craft::behavior::dock::{Action, Layout, Node, PanelPlace, Permissions};
 use craft::host::target::WindowKind;
 use craft::ui::contract::{Bind, BodyCx, Tracked};
 use craft::ui::docking::{
@@ -370,7 +370,9 @@ impl FilmcraftApp {
             .close_others_item(true)
             .float_on_empty_drop(false)
             .title_bar_docks(false)
-            .wheel_selects_tabs(true);
+            .wheel_selects_tabs(true)
+            // A docked column's groups collapse to their tab strip, as production's do.
+            .group_order_items(true);
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).id_salt("filmcraft-dock-area"));
         child.set_clip_rect(body.intersect(ui.clip_rect()));
         let focus = self.dock_focus_pass;
@@ -611,6 +613,14 @@ impl DockPanels<PanelKind> for FilmPanels<'_> {
     fn panel_rows(&mut self, panel: &PanelKind) -> Vec<PanelRow> {
         let app: &FilmcraftApp = self.app;
         let mut rows = vec![PanelRow::Command("window.restoreWorkspace".into())];
+        // A floating window's group collapses to its tab strip instead of leaving the screen, and keeps
+        // its place; the same row restores it. A docked group collapses through the dock column's own rows.
+        if let Some(minimized) = floating_minimized(&app.ui.dock, panel) {
+            let label = if minimized { tl!("Restore Panel") } else { tl!("Minimize Panel") };
+            let params = json!({ "panel": panel.id(), "minimized": !minimized });
+            let command = craft::keymap::CommandRef::with_params("window.panel.minimize", params);
+            rows.push(PanelRow::keyed("minimize", PanelRow::Labelled(label.to_string().into(), command)));
+        }
         match panel {
             PanelKind::Timeline => rows.extend(self.timeline_rows()),
             PanelKind::History => rows.extend(panels::misc::history_panel_rows()),
@@ -632,8 +642,17 @@ impl DockPanels<PanelKind> for FilmPanels<'_> {
     }
 }
 
+/// Whether the floating window's group holding `panel` shows its tab strip only (minimize). The dock's
+/// groups give `None`: a docked group and a floating window's group are the dock area's own rows.
+fn floating_minimized(layout: &Layout<PanelKind>, panel: &PanelKind) -> Option<bool> {
+    match layout.place(panel)? {
+        PanelPlace::Floating { window, group, .. } => layout.floating.get(window)?.column.groups.get(group).map(|group| group.minimized),
+        _ => None,
+    }
+}
+
 /// The panels of the docked tab group holding `panel`, if that group shows one tab at a time and
-/// is expanded: an accordion, a minimized group or an icon-only dock column gives `None`.
+/// is expanded: an accordion, a floating panel or an icon-only dock column gives `None`.
 fn tab_group(layout: &Layout<PanelKind>, panel: PanelKind) -> Option<Vec<PanelKind>> {
     fn find(node: &Node<PanelKind>, panel: PanelKind) -> Option<Vec<PanelKind>> {
         match node {
@@ -656,7 +675,7 @@ mod tests {
     use craft::behavior::dock::{Action, DockEdge, Node, SplitSize, Target};
     use craft::behavior::flow::Axis;
 
-    use super::tab_group;
+    use super::{floating_minimized, tab_group};
     use crate::dock::{Layout, PanelKind};
 
     /// The Timeline beside a dock column holding Properties and Program, that group minimized or
@@ -673,6 +692,19 @@ mod tests {
             layout.apply(Action::set_iconic(PanelKind::Program, true)).unwrap();
         }
         layout
+    }
+
+    /// A floating window's group folds to its tab strip and its menu row restores it; the dock's own
+    /// groups keep the library's rows, so they give `None`.
+    #[test]
+    fn only_a_floating_group_folds_to_its_strip() {
+        let mut layout = Layout::new(Some(Node::tabs(vec![PanelKind::Timeline], 0)), Vec::new());
+        assert_eq!(floating_minimized(&layout, &PanelKind::Timeline), None, "a docked group has the dock's rows");
+        layout.apply(Action::float(PanelKind::Timeline, crate::dock::rect_of([40.0, 40.0, 500.0, 400.0]))).unwrap();
+        assert_eq!(floating_minimized(&layout, &PanelKind::Timeline), Some(false));
+        layout.apply(Action::set_minimized(PanelKind::Timeline, true)).unwrap();
+        assert_eq!(floating_minimized(&layout, &PanelKind::Timeline), Some(true), "the row restores what it folded");
+        assert_eq!(floating_minimized(&beside_dock(false, false), &PanelKind::Program), None, "a dock column has the library's rows");
     }
 
     /// #3653: Program is fronted only from an expanded group that shows one tab at a time, so a

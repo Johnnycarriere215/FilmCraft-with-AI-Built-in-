@@ -31,6 +31,9 @@ pub const UI_COMMANDS: &[UiCommand] = &[
     uic!("window.floatPanel", "Undock Panel", [], None),
     uic!("window.closePanel", "Close Panel", [], None),
     uic!("graphics.createNew", "Create New Graphic", [], None),
+    // A personal build's music browser (see `panels::music_browser`); the feature is off in the app's other builds.
+    #[cfg(feature = "music-browser")]
+    uic!("file.musicBrowser", "Music Browser…", ["File", "Import"], None),
     uic!("file.removeRecent", "Remove from Recent Files", [], None),
     uic!("colors.addCustomColor", "Add Custom Color…", [], None),
     uic!("colors.manageColors", "Manage Colors…", [], None),
@@ -1309,6 +1312,12 @@ fn route_command(
     }
     if id == "graphics.createNew" {
         return invoke(app, ctx, "graphics.newText", params);
+    }
+    #[cfg(feature = "music-browser")]
+    if id == "file.musicBrowser" {
+        // `query` searches at once; without it the dialog opens ready for a word.
+        crate::panels::music_browser::open_with(ctx, params.get("query").and_then(Value::as_str));
+        return Ok(json!({"musicBrowser": true}));
     }
     if id == "file.removeRecent" {
         let path = params.get("path").and_then(Value::as_str).ok_or("file.removeRecent needs a `path`")?;

@@ -81,6 +81,17 @@ pub(crate) fn commands() -> Vec<CommandSpec> {
             has_seq,
             set_section,
         ),
+        query("color.controls", "Colour Controls for Agents", "{}", list_controls),
+        spec(
+            "color.adjust",
+            "Adjust Color",
+            &[],
+            r#"{"clip":id?,"exposure":num?,"contrast":num?,"highlights":num?,"shadows":num?,"whites":num?,"blacks":num?,"temperature":num?,"tint":num?,"saturation":num?,"vibrance":num?}"#,
+            has_seq,
+            adjust,
+        ),
+        query("color.filters", "List Colour Filters", "{}", list_filters),
+        spec("color.filter", "Apply Colour Filter", &[], r#"{"clip":id?,"name":str,"strength":0..100?}"#, has_seq, apply_filter),
     ]
 }
 
@@ -565,4 +576,201 @@ fn apply_match(s: &mut Session, p: &Value) -> Result<Value> {
         "lightness": m.lightness, "saturation": m.saturation,
         "distanceBefore": m.before, "distanceAfter": m.after,
     }))
+}
+
+/// The Color Grading sliders `color.adjust` sets, in the order Basic Correction shows them
+/// (`vibrance` is Creative).
+const ADJUSTABLE: &[&str] = &["exposure", "contrast", "highlights", "shadows", "whites", "blacks", "temperature", "tint", "saturation", "vibrance"];
+
+/// One friendly control: its Color Grading parameter, its value range and its unit.
+fn control(id: &str) -> Option<(&'static filmcraft_project::ParamDef, f64, f64, &'static str)> {
+    let def = filmcraft_project::find_effect("lumetri")?.param(id)?;
+    let filmcraft_project::ParamKind::Float { min, max, unit, .. } = def.kind else { return None };
+    Some((def, min, max, unit))
+}
+
+/// The Creative section's look names: the filters `color.filter` applies.
+fn look_choices() -> &'static [&'static str] {
+    filmcraft_project::find_effect("lumetri")
+        .and_then(|d| d.param("look"))
+        .and_then(|p| match p.kind {
+            filmcraft_project::ParamKind::Choice(choices) => Some(choices),
+            _ => None,
+        })
+        .unwrap_or(&[])
+}
+
+/// A line on each look, for `color.filters` and the error an unknown filter gives.
+const FILTER_NOTES: &[(&str, &str)] = &[
+    ("None", "No look: the clip keeps its own colour."),
+    ("Teal & Orange", "Warm skin and highlights against cool shadows."),
+    ("Warm Film", "A warm cast and softer highlights, like an old print."),
+    ("Cool Blue", "Cool blue shadows and a clean, cold feel."),
+    ("Bleach Bypass", "High contrast with washed-out colour."),
+    ("Faded Matte", "Lifted blacks and lower contrast: a matte finish."),
+    ("Monochrome", "Black and white."),
+    ("Golden Hour", "Golden, low-sun warmth."),
+    ("Night", "Deeper, cooler shadows for a night scene."),
+];
+
+/// The filter names an agent may also type for a look: the words a request uses.
+const FILTER_ALIASES: &[(&str, &str)] = &[
+    ("black and white", "Monochrome"),
+    ("black white", "Monochrome"),
+    ("bw", "Monochrome"),
+    ("mono", "Monochrome"),
+    ("cinematic", "Teal & Orange"),
+    ("teal orange", "Teal & Orange"),
+    ("film", "Warm Film"),
+    ("bleach", "Bleach Bypass"),
+    ("golden", "Golden Hour"),
+    ("golden hour", "Golden Hour"),
+    ("cool", "Cool Blue"),
+    ("warm", "Warm Film"),
+    ("faded", "Faded Matte"),
+    ("fade", "Faded Matte"),
+    ("night", "Night"),
+];
+
+/// `name` in the shape the tables use: lower case, `&` as `and`, one space between words.
+fn fold(name: &str) -> String {
+    name.to_ascii_lowercase()
+        .replace('&', " and ")
+        .split(|c: char| c.is_whitespace() || matches!(c, '_' | '-' | '/'))
+        .filter(|word| !word.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The look a filter name means.
+fn resolve_filter(name: &str) -> Option<&'static str> {
+    let want = fold(name);
+    if let Some(look) = look_choices().iter().find(|look| fold(look) == want) {
+        return Some(*look);
+    }
+    let alias = FILTER_ALIASES.iter().find(|(alias, _)| *alias == want).map(|(_, look)| *look)?;
+    look_choices().iter().copied().find(|look| *look == alias)
+}
+
+fn filter_note(name: &str) -> &'static str {
+    FILTER_NOTES.iter().find(|(look, _)| *look == name).map(|(_, note)| *note).unwrap_or("A creative look for the clip.")
+}
+
+/// Write a switch of the Color Grading instance, keeping an older project's missing one in step.
+fn set_switch(e: &mut filmcraft_project::EffectInstance, param: &str, value: bool) {
+    e.params.entry(param.to_string()).or_insert_with(|| filmcraft_project::Param::new(ParamValue::Bool(value))).value = ParamValue::Bool(value);
+}
+
+/// The clip a colour command grades: `clip`, else the first selected video clip with Color Grading,
+/// else the first selected video clip.
+fn grade_target(s: &Session, p: &Value, cmd: &str) -> Result<ClipId> {
+    let seq = s.active_sequence().ok_or_else(|| bad(cmd, "no active sequence"))?;
+    let video = |c: &ClipId| seq.find_item(*c).is_some_and(|(t, _)| seq.track(t).is_some_and(|t| t.kind == TrackKind::Video));
+    let graded = |c: &ClipId| seq.find_item(*c).is_some_and(|(_, it)| it.effects.iter().any(|e| e.effect == "lumetri"));
+    match clip_p(p, "clip") {
+        Some(c) if video(&c) => Ok(c),
+        Some(_) => Err(bad(cmd, "not a video clip")),
+        None => {
+            let selected: Vec<ClipId> = s.state.selection.iter().copied().filter(video).collect();
+            selected.iter().copied().find(graded).or_else(|| selected.first().copied()).ok_or_else(|| bad(cmd, "select a video clip"))
+        }
+    }
+}
+
+/// The index of the clip's Color Grading, adding it when missing: the one change every colour edit
+/// makes before it writes a value.
+fn grade_slot(it: &mut filmcraft_project::TrackItem, cmd: &str) -> Result<usize> {
+    if let Some(index) = it.effects.iter().position(|e| e.effect == "lumetri") {
+        return Ok(index);
+    }
+    let def = filmcraft_project::find_effect("lumetri").ok_or_else(|| bad(cmd, "no Color Grading effect"))?;
+    it.effects.push(def.instance());
+    Ok(it.effects.len() - 1)
+}
+
+/// `color.controls`: the sliders `color.adjust` sets and the filters `color.filter` applies.
+fn list_controls(_: &mut Session, _: &Value) -> Result<Value> {
+    let controls: Vec<Value> = ADJUSTABLE
+        .iter()
+        .filter_map(|id| {
+            let (def, min, max, unit) = control(id)?;
+            Some(json!({
+                "id": id, "label": def.label, "min": min, "max": max, "unit": unit,
+                "default": def.default.as_f64(), "section": def.group,
+            }))
+        })
+        .collect();
+    Ok(json!({"clip": "`clip`, else the first selected video clip", "controls": controls, "filters": list_filters_json()}))
+}
+
+fn list_filters_json() -> Vec<Value> {
+    look_choices().iter().map(|name| json!({"name": name, "description": filter_note(name)})).collect()
+}
+
+fn list_filters(_: &mut Session, _: &Value) -> Result<Value> {
+    Ok(json!({"filters": list_filters_json()}))
+}
+
+/// `color.adjust`: the friendly sliders of Color Grading in one undo step.
+fn adjust(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "color.adjust";
+    let mut values: Vec<(&'static str, f64)> = Vec::new();
+    for id in ADJUSTABLE {
+        let Some(given) = p.get(*id).filter(|v| !v.is_null()) else { continue };
+        let (def, min, max, _) = control(id).ok_or_else(|| bad(CMD, format!("`{id}` is not a Color Grading slider")))?;
+        let value = given.as_f64().ok_or_else(|| bad(CMD, format!("{} (`{id}`) must be a number from {min} to {max}", def.label)))?;
+        if !(min..=max).contains(&value) {
+            return Err(bad(CMD, format!("{} (`{id}`) must be from {min} to {max}", def.label)));
+        }
+        values.push((id, value));
+    }
+    if values.is_empty() {
+        return Err(bad(CMD, format!("set at least one of {}", ADJUSTABLE.join(", "))));
+    }
+    let clip = grade_target(s, p, CMD)?;
+    let added = s.edit_sequence("Adjust Color", |q, _, _| {
+        let (_, it) = q.find_item_mut(clip).ok_or(filmcraft_edit::EditError::NoItem(clip))?;
+        let had = it.effects.iter().any(|e| e.effect == "lumetri");
+        let index = grade_slot(it, CMD)?;
+        let e = it.effects.get_mut(index).ok_or_else(|| bad(CMD, "no Color Grading"))?;
+        e.enabled = true;
+        // a value a section hides would look like a value that did not take: switch the section on
+        set_switch(e, "basic_on", true);
+        if values.iter().any(|(id, _)| *id == "vibrance") {
+            set_switch(e, "creative_on", true);
+        }
+        for (id, value) in &values {
+            let param = e.params.entry((*id).to_string()).or_insert_with(|| filmcraft_project::Param::new(ParamValue::Float(*value)));
+            param.value = ParamValue::Float(*value);
+        }
+        Ok(!had)
+    })?;
+    let changed: serde_json::Map<String, Value> = values.iter().map(|(id, value)| ((*id).to_string(), json!(value))).collect();
+    Ok(json!({"clip": clip.0, "added": added, "changed": changed}))
+}
+
+/// `color.filter`: a named creative look, with an optional strength in percent.
+fn apply_filter(s: &mut Session, p: &Value) -> Result<Value> {
+    const CMD: &str = "color.filter";
+    let name = str_p(p, "name").ok_or_else(|| bad(CMD, "need `name`"))?;
+    let look = resolve_filter(name).ok_or_else(|| bad(CMD, format!("no filter `{name}`; use one of: {}", look_choices().join(", "))))?;
+    let strength = match p.get("strength").filter(|v| !v.is_null()) {
+        None => 100.0,
+        Some(v) => v.as_f64().filter(|x| (0.0..=100.0).contains(x)).ok_or_else(|| bad(CMD, "`strength` must be a number from 0 to 100"))?,
+    };
+    let index = look_choices().iter().position(|choice| *choice == look).ok_or_else(|| bad(CMD, format!("no filter `{name}`")))? as u32;
+    let clip = grade_target(s, p, CMD)?;
+    let added = s.edit_sequence("Apply Color Filter", |q, _, _| {
+        let (_, it) = q.find_item_mut(clip).ok_or(filmcraft_edit::EditError::NoItem(clip))?;
+        let had = it.effects.iter().any(|e| e.effect == "lumetri");
+        let at = grade_slot(it, CMD)?;
+        let e = it.effects.get_mut(at).ok_or_else(|| bad(CMD, "no Color Grading"))?;
+        e.enabled = true;
+        for (param, value) in [("creative_on", ParamValue::Bool(true)), ("look", ParamValue::Choice(index)), ("look_intensity", ParamValue::Float(strength))] {
+            let slot = e.params.entry(param.to_string()).or_insert_with(|| filmcraft_project::Param::new(value.clone()));
+            slot.value = value;
+        }
+        Ok(!had)
+    })?;
+    Ok(json!({"clip": clip.0, "filter": look, "strength": strength, "added": added}))
 }

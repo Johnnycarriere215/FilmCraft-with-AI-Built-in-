@@ -9,6 +9,11 @@ rust-version.workspace = true
 [lints]
 workspace = true
 
+[features]
+# The Internet Archive music browser (`panels::music_browser`). Off by default: it is a personal
+# Linux build's tool, and the Mac, Windows and GitHub builds carry no music-download code.
+music-browser = []
+
 [dependencies]
 # The framework, through its one facade at the workspace's one rev: each feature is a framework
 # crate the app reaches as `craft::<module>` (`behavior`, `host` and `theme` are always there).

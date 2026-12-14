@@ -18,6 +18,9 @@ default = ["whisper"]
 whisper = ["filmcraft-engine/whisper", "filmcraft-engine/speech-download"]
 # Natural Text to Speech voices (Kokoro-82M on the CPU, downloaded on first use).
 neural-voices = ["filmcraft-engine/neural-voices"]
+# The Internet Archive music browser (File ▸ Import ▸ Music Browser…). Off by default: a personal
+# build passes it, and the Mac, Windows and GitHub builds do not have it.
+music-browser = ["filmcraft-ui-egui/music-browser"]
 
 [dependencies]
 # Agents in the open window: the agent link and the ArtCraft Launcher's switch (`automation-agents`).

@@ -30,6 +30,30 @@ fn lumetri_text(s: &Session, clip: ClipId, p: &str) -> String {
     }
 }
 
+fn lumetri_float(s: &Session, clip: ClipId, p: &str) -> Option<f64> {
+    let q = s.active_sequence().unwrap();
+    let (_, it) = q.find_item(clip).unwrap();
+    let e = it.effects.iter().find(|e| e.effect == "lumetri")?;
+    e.param(p)?.value.as_f64()
+}
+
+fn lumetri_choice(s: &Session, clip: ClipId, p: &str) -> Option<u32> {
+    let q = s.active_sequence().unwrap();
+    let (_, it) = q.find_item(clip).unwrap();
+    let e = it.effects.iter().find(|e| e.effect == "lumetri")?;
+    match e.param(p)?.value {
+        ParamValue::Choice(i) => Some(i),
+        _ => None,
+    }
+}
+
+fn lumetri_bool(s: &Session, clip: ClipId, p: &str) -> Option<bool> {
+    let q = s.active_sequence().unwrap();
+    let (_, it) = q.find_item(clip).unwrap();
+    let e = it.effects.iter().find(|e| e.effect == "lumetri")?;
+    e.param(p)?.value.as_bool()
+}
+
 fn mean(img: &filmcraft_render::Image) -> [f32; 3] {
     assert!(img.px.iter().any(|v| *v > 0.01), "blank render");
     let mut m = [0f64; 3];
@@ -565,4 +589,76 @@ fn export_cube_goes_through_the_host_and_refuses_a_masked_lumetri() {
     let other = "/virtual/masked.cube";
     assert!(s.execute("lumetri.exportCube", json!({"path": other})).is_err());
     assert!(files.read_file(other).is_err());
+}
+
+#[test]
+fn color_controls_list_the_sliders_and_the_filters() {
+    let mut s = demo();
+    let r = s.execute("color.controls", json!({})).unwrap();
+    let controls = r["controls"].as_array().unwrap();
+    let ids: Vec<&str> = controls.iter().filter_map(|c| c["id"].as_str()).collect();
+    for id in ["exposure", "contrast", "highlights", "shadows", "whites", "blacks", "temperature", "tint", "saturation", "vibrance"] {
+        assert!(ids.contains(&id), "{id} is missing from {ids:?}");
+    }
+    // every control is usable as it stands: a range, and a default inside it
+    for c in controls {
+        let (min, max) = (c["min"].as_f64().unwrap(), c["max"].as_f64().unwrap());
+        assert!(min < max, "{c}");
+        assert!((min..=max).contains(&c["default"].as_f64().unwrap()), "{c}");
+        assert!(c["label"].as_str().is_some_and(|l| !l.is_empty()), "{c}");
+    }
+    let filters: Vec<&str> = r["filters"].as_array().unwrap().iter().filter_map(|f| f["name"].as_str()).collect();
+    assert!(filters.contains(&"Monochrome") && filters.contains(&"Teal & Orange"), "{filters:?}");
+    assert!(r["filters"].as_array().unwrap().iter().all(|f| f["description"].as_str().is_some_and(|d| !d.is_empty())));
+}
+
+#[test]
+fn color_adjust_sets_the_sliders_and_one_undo_takes_them_back() {
+    let mut s = demo();
+    let clip = pick_clip(&mut s);
+    let before = ["exposure", "contrast", "saturation"].map(|p| lumetri_float(&s, clip, p));
+    let r = s.execute("color.adjust", json!({"exposure": 0.7, "contrast": 20, "saturation": 110})).unwrap();
+    assert_eq!(r["clip"], json!(clip.0));
+    assert_eq!(lumetri_float(&s, clip, "exposure"), Some(0.7));
+    assert_eq!(lumetri_float(&s, clip, "contrast"), Some(20.0));
+    assert_eq!(lumetri_float(&s, clip, "saturation"), Some(110.0));
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(["exposure", "contrast", "saturation"].map(|p| lumetri_float(&s, clip, p)), before, "one undo step");
+}
+
+#[test]
+fn color_adjust_refuses_a_value_outside_its_range_and_changes_nothing() {
+    let mut s = demo();
+    let clip = pick_clip(&mut s);
+    let before = lumetri_float(&s, clip, "exposure");
+    let Err(err) = s.execute("color.adjust", json!({"exposure": 40})) else { panic!("exposure 40 is out of range") };
+    let msg = err.to_string();
+    assert!(msg.contains("Exposure"), "{msg}");
+    assert!(msg.contains("-5") && msg.contains('5'), "{msg}");
+    assert!(s.execute("color.adjust", json!({"contrast": "dark"})).is_err());
+    assert!(s.execute("color.adjust", json!({})).is_err(), "an adjust sets something");
+    assert_eq!(lumetri_float(&s, clip, "exposure"), before, "a refused adjust writes nothing");
+}
+
+#[test]
+fn every_filter_sets_its_look_and_its_strength() {
+    let mut s = demo();
+    let clip = pick_clip(&mut s);
+    let names: Vec<String> =
+        s.execute("color.filters", json!({})).unwrap()["filters"].as_array().unwrap().iter().filter_map(|f| f["name"].as_str().map(str::to_string)).collect();
+    assert!(names.len() > 3, "{names:?}");
+    for (index, name) in names.iter().enumerate() {
+        let r = s.execute("color.filter", json!({"name": name, "strength": 60})).unwrap();
+        assert_eq!(r["filter"], json!(name), "{name}");
+        assert_eq!(lumetri_choice(&s, clip, "look"), Some(index as u32), "{name}");
+        assert_eq!(lumetri_float(&s, clip, "look_intensity"), Some(60.0), "{name}");
+        assert_eq!(lumetri_bool(&s, clip, "creative_on"), Some(true), "{name}");
+    }
+    // the words a request uses reach the same look
+    assert_eq!(s.execute("color.filter", json!({"name": "black and white"})).unwrap()["filter"], "Monochrome");
+    assert_eq!(s.execute("color.filter", json!({"name": "Cinematic"})).unwrap()["filter"], "Teal & Orange");
+    // an unknown name names the ones that work, and a strength outside its range is refused
+    let Err(err) = s.execute("color.filter", json!({"name": "sepia"})) else { panic!("sepia is no filter") };
+    assert!(err.to_string().contains("Monochrome"), "{err}");
+    assert!(s.execute("color.filter", json!({"name": "Monochrome", "strength": 200})).is_err());
 }

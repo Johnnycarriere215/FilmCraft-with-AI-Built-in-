@@ -76,8 +76,10 @@ fn clear_close_sequence_also_clears_file_close() {
 #[test]
 fn clear_new_bin_frees_cmd_b_in_the_project_panel_too() {
     // #1333: New Bin has Cmd+B application-wide and again in the Project panel. The editor's Clear
-    // sends panel Application, so only the first went; the Project panel kept Cmd+B.
+    // sends panel Application, so only the first went; the Project panel kept Cmd+B. (FilmCraft Default, the set
+    // those two keys are twins in.)
     let mut s = Session::default();
+    s.execute("shortcuts.loadPreset", json!({"name": "FilmCraft Default"})).unwrap();
     let p = Platform::current();
     assert_eq!(runs(&s.shortcuts, "Cmd+B", Some("Project"), p).as_deref(), Some("file.newBin"));
     s.execute("shortcuts.clear", json!({"command": "file.newBin", "panel": "Application"})).unwrap();
@@ -90,8 +92,9 @@ fn clear_new_bin_frees_cmd_b_in_the_project_panel_too() {
 
 #[test]
 fn reassigning_new_bin_moves_its_project_panel_key_too() {
-    // #1333: assigning New Bin another key replaced Cmd+B application-wide only.
+    // #1333: assigning New Bin another key replaced Cmd+B application-wide only (FilmCraft Default).
     let mut s = Session::default();
+    s.execute("shortcuts.loadPreset", json!({"name": "FilmCraft Default"})).unwrap();
     s.execute("shortcuts.set", json!({"command": "file.newBin", "keys": "Cmd+Alt+B"})).unwrap();
     assert_eq!(s.shortcuts.for_command("file.newBin"), [(norm("Cmd+Alt+B"), None)]);
     assert_ne!(runs(&s.shortcuts, "Cmd+B", Some("Project"), Platform::Mac).as_deref(), Some("file.newBin"));
@@ -103,8 +106,10 @@ fn reassigning_new_bin_moves_its_project_panel_key_too() {
 #[test]
 fn delete_clears_timeline_clips_and_project_items() {
     // #243: with the Timeline focused, Delete (the forward-delete key, labelled Delete on Windows
-    // and Linux keyboards) resolved to Project ▸ Clear and left the selected clips in place.
-    let s = Session::default();
+    // and Linux keyboards) resolved to Project ▸ Clear and left the selected clips in place. (FilmCraft Default:
+    // the Premiere preset puts Clear on Delete everywhere.)
+    let mut s = Session::default();
+    s.execute("shortcuts.loadPreset", json!({"name": "FilmCraft Default"})).unwrap();
     for p in [Platform::Mac, Platform::Windows] {
         assert_eq!(runs(&s.shortcuts, "Delete", Some("Timeline"), p).as_deref(), Some("edit.clear"), "{p:?}");
         assert_eq!(runs(&s.shortcuts, "Delete", Some("Project"), p).as_deref(), Some("project.delete"), "{p:?}");
@@ -263,6 +268,27 @@ fn an_interrupted_migration_is_retried_from_the_old_files() {
     t.shortcuts.set_dir(&dir);
     with_ui_commands(&mut t);
     assert_eq!(t.shortcuts.primary("playback.toggle"), Some(norm("Cmd+Alt+P")), "the written migration has it");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A fresh install starts on the Premiere preset, and a preset saved in an earlier run stays the one in use.
+#[test]
+fn a_fresh_install_starts_on_premiere_and_a_saved_choice_stays() {
+    let mut s = Session::default();
+    with_ui_commands(&mut s);
+    let presets = s.execute("shortcuts.presets", json!({})).unwrap();
+    assert_eq!(presets["active"], json!(crate::shortcuts::PREMIERE_PRESET), "{presets}");
+    assert_eq!(runs(&s.shortcuts, "Cmd+T", Some("Timeline"), Platform::Mac).as_deref(), Some("trim.edit"), "the preset's Trim Edit");
+
+    let dir = temp_dir("saved-preset-wins");
+    s.shortcuts.set_dir(&dir);
+    s.execute("shortcuts.loadPreset", json!({"name": "FilmCraft Default"})).unwrap();
+    let mut t = Session::default();
+    t.shortcuts.set_dir(&dir);
+    with_ui_commands(&mut t);
+    let presets = t.execute("shortcuts.presets", json!({})).unwrap();
+    assert_eq!(presets["active"], json!(crate::shortcuts::DEFAULT_PRESET), "the saved choice wins: {presets}");
+    assert_eq!(runs(&t.shortcuts, "Cmd+T", Some("Timeline"), Platform::Mac).as_deref(), Some("graphics.newText"), "New Text's key is back");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -430,7 +456,7 @@ fn a_preset_that_cannot_be_saved_is_an_error() {
     std::fs::create_dir_all(dir.join("Keyboard Shortcuts").join("profiles.json")).unwrap();
     assert!(s.execute("shortcuts.savePreset", json!({"name": "Mine"})).is_err());
     let presets = s.execute("shortcuts.presets", json!({})).unwrap();
-    assert_eq!(presets["active"], json!(crate::shortcuts::DEFAULT_PRESET), "{presets}");
+    assert_eq!(presets["active"], json!(crate::shortcuts::PREMIERE_PRESET), "{presets}");
     assert!(!presets["custom"].as_array().unwrap().contains(&json!("Mine")), "{presets}");
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -443,7 +469,7 @@ fn export_reports_its_binding_count_and_set() {
     let out = dir.join("export.json");
     let r = s.execute("shortcuts.export", json!({"path": out.to_string_lossy()})).unwrap();
     assert!(r["bindings"].as_u64().is_some_and(|n| n > 100), "{r}");
-    assert_eq!(r["set"], json!(crate::shortcuts::DEFAULT_PRESET));
+    assert_eq!(r["set"], json!(crate::shortcuts::PREMIERE_PRESET));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -556,7 +582,7 @@ fn default_keymaps_have_no_conflicts_on_any_platform() {
     }
     // macOS keeps every Premiere key it had
     let mac = s.shortcuts.keymap_for(Platform::Mac);
-    for (cmd, keys) in [("multicam.cutToCamera9", "Ctrl+9"), ("markers.addRange", "Ctrl+Shift+M"), ("graphics.newText", "Cmd+T")] {
+    for (cmd, keys) in [("multicam.cutToCamera9", "Cmd+9"), ("markers.addRange", "Ctrl+Shift+M"), ("graphics.newText", "Cmd+T")] {
         assert!(mac.bindings(&CommandRef::new(cmd)).iter().any(|b| b.trigger.portable() == norm(keys)), "{cmd} {keys} on macOS");
     }
 }

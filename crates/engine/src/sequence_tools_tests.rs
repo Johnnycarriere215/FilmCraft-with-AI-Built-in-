@@ -52,7 +52,13 @@ fn commands_are_registered_in_premiere_menu_order() {
     assert_eq!(find_command("markers.clearAll").unwrap().label, "Clear Markers");
     assert_eq!(s.shortcuts.primary("sequence.reverseMatchFrame").as_deref(), Some("Shift+R"));
     assert_eq!(s.shortcuts.primary("sequence.goToNextGap").as_deref(), Some("Shift+;"));
-    assert_eq!(s.shortcuts.primary("sequence.makeSubsequence").as_deref(), Some("Shift+U"));
+    // the Premiere preset, which a fresh install starts on, gives Make Subsequence Premiere's ⌘U in the Timeline
+    let cmd_u = craft::keymap::Trigger::parse("Cmd+U").unwrap().portable();
+    assert!(
+        s.shortcuts.for_command("sequence.makeSubsequence").iter().any(|b| b.0 == cmd_u && b.1.as_deref() == Some("Timeline")),
+        "{:?}",
+        s.shortcuts.for_command("sequence.makeSubsequence")
+    );
     assert_eq!(s.shortcuts.primary("markers.addRangeInOut").as_deref(), Some("Ctrl+M"));
     // every id is unique
     let mut sorted = all.clone();
