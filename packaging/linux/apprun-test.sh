@@ -54,7 +54,7 @@ if command -v desktop-file-validate >/dev/null; then
 fi
 
 # 3. Icons landed under the name the .desktop entry references.
-for f in "16x16/apps/$APP_ID.png" "256x256/apps/$APP_ID.png" "scalable/apps/$APP_ID.svg"; do
+for f in "16x16/apps/$APP_ID.png" "256x256/apps/$APP_ID.png" "512x512/apps/$APP_ID.png"; do
   [[ -f "$XDG_DATA_HOME/icons/hicolor/$f" ]] || fail "icon missing: $f"
 done
 

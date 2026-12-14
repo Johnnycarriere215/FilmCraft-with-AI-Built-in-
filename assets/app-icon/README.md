@@ -37,7 +37,7 @@ Licence: [LICENSE.txt](LICENSE.txt) (MIT OR Apache-2.0).
 | `filmcraft.icns` | macOS bundle icon (`CFBundleIconFile`) |
 | `filmcraft.ico` | Windows icon, 16–256 px (embedded in `filmcraft.exe` by `apps/filmcraft/build.rs`) |
 | `hicolor/<size>/apps/ai.storyteller.filmcraft.png` | Linux icon theme, used by `packaging/linux/ai.storyteller.filmcraft.desktop` |
-| `filmcraft.svg`, `filmcraft-small.svg`, `hicolor/scalable/apps/…svg` | the earlier owl artwork, kept for the Nightly channel |
+| `filmcraft.svg`, `filmcraft-small.svg` | the earlier owl artwork, kept for the Nightly channel |
 
 The web app's `apps/filmcraft-web/web/favicon.png` (128 px) comes from the same artwork.
 

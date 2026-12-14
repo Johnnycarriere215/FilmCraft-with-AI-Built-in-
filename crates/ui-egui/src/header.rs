@@ -19,6 +19,7 @@ use craft::ui::style::{GlyphRole, TypeRole, Variant};
 use craft::ui::tabs::{Tab, TabKind, TabStrip, TextTabLook};
 
 use crate::FilmcraftApp;
+use crate::dock::LayoutExt as _;
 use crate::state::Mode;
 
 /// The modes in tab order; a tab's key is its index here. Home is the house before them.
@@ -219,12 +220,26 @@ fn needs_project(name: &str) -> String {
 /// show disabled and say why, and Progress shows only while a job runs.
 fn quick_actions(app: &mut FilmcraftApp, ui: &mut egui::Ui, project_open: bool) {
     let tip = |name: &str| if project_open { name.to_string() } else { needs_project(name) };
-    // The Agent button: the Terminal panel running the Freebuff CLI in this project's folder.
-    let agent = Button::new("Agent").tooltip(tip(tl!("Agent: edit this project with AI"))).enabled(project_open).automation_key("header.agent").show(ui);
+    // The Agent button: the Agent panel running the Freebuff CLI in this project's folder. While the
+    // panel is in front the button reads Hide Agent, and a press puts it away; the sessions keep
+    // working, because they live in their own host processes.
+    let agent_shown = app.ui.dock.is_visible(crate::dock::PanelKind::Terminal);
+    let (agent_label, agent_tip) = if agent_shown {
+        (tl!("Hide Agent"), tl!("Hide the Agent panel: the agents keep working").to_string())
+    } else {
+        (tl!("Agent"), tip(tl!("Agent: edit this project with AI")))
+    };
+    let agent = Button::new(agent_label).icon(IconId::new("sparkle_filled")).tooltip(agent_tip).enabled(project_open).automation_key("header.agent").show(ui);
     if project_open && clicked(&agent) {
-        app.show_panel(crate::dock::PanelKind::Terminal);
-        if let Err(error) = crate::panels::terminal::start(app, crate::panels::terminal::Program::Freebuff) {
-            app.ui.status = error;
+        if agent_shown {
+            if let Err(error) = app.apply_dock(craft::behavior::dock::Action::close(crate::dock::PanelKind::Terminal)) {
+                app.ui.status = error;
+            }
+        } else {
+            app.show_panel(crate::dock::PanelKind::Terminal);
+            if let Err(error) = crate::panels::terminal::start(app, crate::panels::terminal::Program::Freebuff) {
+                app.ui.status = error;
+            }
         }
     }
     // The button shows the on look while its popover is open.

@@ -75,18 +75,28 @@ fn ensure() -> Result<(), DevIconError> {
     for size in ICON_SIZES {
         let rel = std::path::Path::new("hicolor").join(format!("{size}x{size}")).join("apps").join(format!("{}.png", APP_ID));
         let dest = user_dir.join("icons").join(&rel);
-        if !dest.is_file()
-            && let Some(parent) = dest.parent()
-        {
-            // The checkout this binary was built from; a missing icon only costs the icon.
-            let src = std::path::Path::new(ICON_DIR).join(&rel);
-            if !src.is_file() {
-                log::warn!("dev desktop entry: icon {} not found; skipping it", src.display());
-                continue;
-            }
-            std::fs::create_dir_all(parent).map_err(DevIconError::Io)?;
-            std::fs::copy(&src, &dest).map_err(DevIconError::Io)?;
+        // The checkout this binary was built from; a missing icon only costs the icon.
+        let src = std::path::Path::new(ICON_DIR).join(&rel);
+        if !src.is_file() {
+            log::warn!("dev desktop entry: icon {} not found; skipping it", src.display());
+            continue;
         }
+        let icon = std::fs::read(&src).map_err(DevIconError::Io)?;
+        // A file of another checkout, or of the icon artwork before it changed, is replaced; an
+        // up-to-date one is left alone. A panel takes the nearest size, so every size must be current.
+        if std::fs::read(&dest).is_ok_and(|on_disk| on_disk == icon) {
+            continue;
+        }
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent).map_err(DevIconError::Io)?;
+        }
+        std::fs::write(&dest, &icon).map_err(DevIconError::Io)?;
+    }
+    // The scalable icon older dev entries copied (the earlier artwork; the checkout no longer ships
+    // it) would win over the PNGs in the theme lookup, so the taskbar would keep the old logo.
+    let scalable = user_dir.join("icons").join("hicolor").join("scalable").join("apps");
+    for name in [format!("{APP_ID}.svg"), format!("{APP_ID}.svg.attribution")] {
+        let _ = std::fs::remove_file(scalable.join(name));
     }
     let applications = user_dir.join("applications");
     std::fs::create_dir_all(&applications).map_err(DevIconError::Io)?;
@@ -95,9 +105,9 @@ fn ensure() -> Result<(), DevIconError> {
     Ok(())
 }
 
-/// The hicolor icon sizes installed for the taskbar (a subset large enough for panel and topbar;
-/// the shell picks the nearest size, so 256 and 512 cover both).
-const ICON_SIZES: [u16; 2] = [256, 512];
+/// The hicolor icon sizes installed for the taskbar and window list: every size the checkout ships,
+/// so a panel that takes a small one never shows an older artwork left there by an earlier version.
+const ICON_SIZES: [u16; 8] = [16, 24, 32, 48, 64, 128, 256, 512];
 
 /// The app icons in the source tree this binary was built from (a path, not embedded bytes:
 /// the entry is a dev-checkout convenience and release binaries must not carry the PNGs).

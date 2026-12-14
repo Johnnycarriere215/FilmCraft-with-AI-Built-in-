@@ -64,7 +64,6 @@ iconography, images or other Adobe assets; open licences only; every asset attri
 | `assets/app-icon/hicolor/128x128/apps/ai.storyteller.filmcraft.png` | Johnny Carriere (FilmCraft owner), for the FilmCraft project | Made from filmcraft-logo-1024.png by packaging/icons.sh | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) |
 | `assets/app-icon/hicolor/256x256/apps/ai.storyteller.filmcraft.png` | Johnny Carriere (FilmCraft owner), for the FilmCraft project | Made from filmcraft-logo-1024.png by packaging/icons.sh | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) |
 | `assets/app-icon/hicolor/512x512/apps/ai.storyteller.filmcraft.png` | Johnny Carriere (FilmCraft owner), for the FilmCraft project | Made from filmcraft-logo-1024.png by packaging/icons.sh | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) |
-| `assets/app-icon/hicolor/scalable/apps/ai.storyteller.filmcraft.svg` | Brandon Thomas (FilmCraft owner) | Original work: FilmCraft app icon (owl with ear tufts), drawn by the owner in ArtCraft and vectorised; Linux hicolor theme scalable | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) |
 | `apps/filmcraft-web/web/favicon.png` | Johnny Carriere (FilmCraft owner), for the FilmCraft project | Made from assets/app-icon/filmcraft-logo-1024.png by packaging/icons.sh | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) |
 
 ## Golden test images
