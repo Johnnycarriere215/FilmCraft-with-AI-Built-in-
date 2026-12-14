@@ -125,6 +125,8 @@ jobs:
           \`\`\`
 
           Or download \`FilmCraft.dmg\`, open it and drag FilmCraft into Applications."
-          gh release view "$tag" >/dev/null 2>&1 || \
-            gh release create "$tag" --title "FilmCraft $version" --notes "$notes"
-          gh release upload "$tag" dist/FilmCraft.dmg --clobber
+          # gh needs a repository: this job has no checkout, so name it.
+          gh release view "$tag" --repo "${{ github.repository }}" >/dev/null 2>&1 || \
+            gh release create "$tag" --repo "${{ github.repository }}" \
+              --title "FilmCraft $version" --notes "$notes"
+          gh release upload "$tag" dist/FilmCraft.dmg --clobber --repo "${{ github.repository }}"
