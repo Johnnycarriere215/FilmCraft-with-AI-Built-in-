@@ -1,0 +1,48 @@
+# The FilmCraft desk
+
+A studio an agent can run: cut video with FilmCraft headless, mix the sound, render graphics and
+drop the finished file in one folder. It is the tool set this repository's agents use, kept here so
+a studio can be set up anywhere from the repo and so the editing knowledge ships with FilmCraft.
+
+## What is here
+
+| Path | What it is |
+|---|---|
+| `AGENTS.md` | The rules an agent reads first: where files go, the pipeline, the sound, what a finished video has. |
+| `WORKFLOW.md` | How to change the workflow on this machine: Blender, a DAW, another renderer, without breaking the desk. |
+| `tools.json` | The tools this machine has, and what each one is for. An agent edits this when you ask for a new tool. |
+| `docs/FILMCRAFT_COMMANDS.md` | The engine commands by task, with real parameters. |
+| `docs/RECIPES.md` | End-to-end recipes: rough cut, trim, dissolve, title overlay, music, grade, captions, export. |
+| `docs/AUDIO.md` | The sound model, the levels that work and the checks that prove a mix. |
+| `bin/fc` | The command line: new project, import, commands, stills, export, jobs, graphics. |
+| `bin/fc-mix` | One command that tags the dialogue, matches it, sets the music bed and ducks it. |
+| `bin/fc-music` | Adds one music bed: import, place, level, fade. |
+| `bin/fc-status` | Writes the project's state on its tab in the Agent panel. |
+| `automation/` | The Python behind those four commands. |
+
+## Set up a studio
+
+1. Copy this folder's contents into an empty studio folder, for example `~/Filmcraft-Editing`.
+2. Make the four commands runnable: `chmod +x bin/fc bin/fc-mix bin/fc-music bin/fc-status`.
+3. Check the machine: `bin/fc doctor`. It needs `filmcraft-cli` (a FilmCraft build or a release)
+   and `ffmpeg`/`ffprobe`.
+4. Make the folders the rules name: `projects/`, `finished/`, `gfx/` (only when you render Remotion
+   graphics), `docs/`, `bin/`, `automation/`.
+5. Try it: `bin/fc new --name "Test"`, `bin/fc ls`.
+
+The desktop app reads the same project: open `projects/<slug>/project.fcproj` in FilmCraft whenever
+you want to look at or edit the cut by hand. Say `file.open` to an agent and it shows the project in
+the running window.
+
+## Keeping it in sync
+
+The live studio is the source of truth while you work in it. Copy a file back here when it changes,
+so the next studio starts from the same rules:
+
+```sh
+cp ~/Filmcraft-Editing/AGENTS.md ~/Filmcraft-Editing/docs/*.md filmcraft/desk/  # adjust paths
+cp ~/Filmcraft-Editing/automation/*.py filmcraft/desk/automation/
+```
+
+Nothing in this folder changes how FilmCraft itself works: it drives FilmCraft through
+`filmcraft-cli` and its MCP server.

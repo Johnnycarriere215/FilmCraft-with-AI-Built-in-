@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# FilmCraft Desk: tell the app what an agent is doing on a project. See AGENTS.md.
+set -euo pipefail
+exec /usr/bin/python3 "$(dirname "$0")/../automation/fc_status.py" "$@"
