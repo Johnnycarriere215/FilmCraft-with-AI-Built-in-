@@ -475,13 +475,10 @@ impl FilmcraftApp {
             ui.ctx().request_repaint();
             return;
         }
-        // The window's own icon, once. A viewport command goes out with a drawn pass: the window
-        // list, the switcher and a frame the app does not draw then show FilmCraft's logo.
+        // The window's own icon, once: the window list, the switcher and a frame the app does not
+        // draw then show FilmCraft's logo, in every size the desktop asks for.
         if let Some(png) = self.window_icon.take() {
-            match crate::window_icon::decode(png) {
-                Some(icon) => ui.ctx().send_viewport_cmd(egui::ViewportCommand::Icon(Some(std::sync::Arc::new(icon)))),
-                None => log::warn!("the window icon could not be decoded"),
-            }
+            crate::window_icon::apply(ui.ctx(), frame, png);
         }
         let tag = i18n::bcp47(i18n::lang());
         frame.set_ui_language(Some(tag.as_str()));

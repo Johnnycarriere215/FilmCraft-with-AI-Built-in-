@@ -76,6 +76,10 @@ image ={ version = "0.25", default-features = false, features = ["png"] }
 # async-io runtime zbus already uses here.
 [target.'cfg(target_os = "linux")'.dependencies]
 ksni = { version = "0.3", default-features = false, features = ["blocking", "async-io"] }
+# `_NET_WM_ICON` holds one icon per size; winit writes a single icon, so the app writes the list
+# itself. Both crates are already in the tree through winit (MIT OR Apache-2.0).
+x11rb = "0.13"
+raw-window-handle = "0.6"
 
 # Thread/process CPU clocks for frame-job profiling (safe wrappers; see frames.rs).
 [target.'cfg(unix)'.dependencies]

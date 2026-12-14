@@ -4452,6 +4452,7 @@ dependencies = [
  "log",
  "pollster 1.0.1",
  "portable-pty",
+ "raw-window-handle",
  "rayon",
  "rustix 1.1.6",
  "serde",
@@ -4460,6 +4461,7 @@ dependencies = [
  "toml",
  "vt100",
  "web-time",
+ "x11rb",
 ]
 
 [[package]]

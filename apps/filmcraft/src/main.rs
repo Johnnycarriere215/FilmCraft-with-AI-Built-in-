@@ -461,14 +461,14 @@ fn native_options(agent: bool) -> eframe::NativeOptions {
 /// it, and the app hands it to the window system itself (`with_window_icon`) so the window list, the
 /// switcher and a frame the app does not draw show it too.
 fn app_icon_png() -> &'static [u8] {
+    // The largest artwork each platform has, so the app's own resizes start sharp: the macOS tile in
+    // Apple's grid at 1024, and the full-bleed tile at 1024 elsewhere.
     #[cfg(target_os = "macos")]
     let (stable, nightly): (&[u8], &[u8]) =
-        (include_bytes!("../../../assets/app-icon/filmcraft-macos-512.png"), include_bytes!("../../../assets/app-icon/filmcraft-nightly-macos-512.png"));
+        (include_bytes!("../../../assets/app-icon/filmcraft-macos-1024.png"), include_bytes!("../../../assets/app-icon/filmcraft-nightly-macos-512.png"));
     #[cfg(not(target_os = "macos"))]
-    let (stable, nightly): (&[u8], &[u8]) = (
-        include_bytes!("../../../assets/app-icon/hicolor/256x256/apps/ai.storyteller.filmcraft.png"),
-        include_bytes!("../../../assets/app-icon/filmcraft-nightly.png"),
-    );
+    let (stable, nightly): (&[u8], &[u8]) =
+        (include_bytes!("../../../assets/app-icon/filmcraft-1024.png"), include_bytes!("../../../assets/app-icon/filmcraft-nightly-1024.png"));
     if build_flavor::COMPILED == build_flavor::BuildFlavor::NightlyV1 { nightly } else { stable }
 }
 

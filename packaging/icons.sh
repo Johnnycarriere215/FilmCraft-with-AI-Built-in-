@@ -25,8 +25,10 @@ magick "$TMP/mac-body.png" "$TMP/mac-mask.png" -alpha off -compose CopyOpacity -
 magick -size 1024x1024 xc:none "$TMP/mac-body.png" -gravity center -composite -strip PNG32:"$TMP/mac-1024.png"
 
 cp "$MASTER" "$DIR/filmcraft-1024.png"
-# Runtime window/Dock icon on macOS (apps/filmcraft/src/main.rs embeds it).
+# Runtime window/Dock icon on macOS (apps/filmcraft/src/main.rs embeds the 1024 one, so a Retina
+# screen draws the tile at full detail).
 magick "$TMP/mac-1024.png" -resize 512x512 -strip PNG32:"$DIR/filmcraft-macos-512.png"
+magick "$TMP/mac-1024.png" -strip PNG32:"$DIR/filmcraft-macos-1024.png"
 
 # Linux hicolor theme. Windows and Linux use the full-bleed tile.
 for s in 16 24 32 48 64 128 256 512; do
