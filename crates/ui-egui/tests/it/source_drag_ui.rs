@@ -126,7 +126,8 @@ fn clear_in_out_shortcut_addresses_the_focused_monitor_and_is_undoable() {
     h.state_mut().session.execute("markers.markIn", json!({"time":start.0})).unwrap();
     h.state_mut().session.execute("markers.markOut", json!({"time":out.0})).unwrap();
     let before = h.state().session.project.to_json();
-    let modifiers = egui::Modifiers { shift: true, command: true, ctrl: !cfg!(target_os = "macos"), mac_cmd: cfg!(target_os = "macos"), ..Default::default() };
+    // Clear In and Out is the Option (Alt) key with X, as the default keyboard set has it.
+    let modifiers = egui::Modifiers { alt: true, ..Default::default() };
     let press = |h: &mut Harness<'static, FilmcraftApp>| {
         h.input_mut().events.push(egui::Event::Key { key: egui::Key::X, physical_key: Some(egui::Key::X), pressed: true, repeat: false, modifiers });
         step(h);
@@ -243,6 +244,14 @@ fn range_move_clamps_to_media_bounds_and_keeps_duration() {
         assert!(after.start >= view.start && after.end() <= view.end);
     }
 }
+/// A key with Option (Alt) only, as Clear In and Clear Out are bound in the default keyboard set.
+fn alt_chord(h: &mut Harness<'static, FilmcraftApp>, key: egui::Key) {
+    let modifiers = egui::Modifiers { alt: true, ..Default::default() };
+    for pressed in [true, false] {
+        h.input_mut().events.push(egui::Event::Key { key, physical_key: Some(key), pressed, repeat: false, modifiers });
+        step(h);
+    }
+}
 fn chord(h: &mut Harness<'static, FilmcraftApp>, key: egui::Key, shift: bool, primary: bool) {
     let modifiers = egui::Modifiers {
         shift,
@@ -269,9 +278,9 @@ fn source_marker_navigation_and_clear_shortcuts_leave_program_alone() {
     chord(&mut h, egui::Key::M, false, false);
     assert_eq!(filmcraft_engine::clip_ops::source_view(&h.state().session, filmcraft_engine::project::ItemId(5)).unwrap().markers.len(), 1);
     assert_eq!(h.state().session.active_sequence().unwrap(), &before);
-    chord(&mut h, egui::Key::I, true, true);
+    alt_chord(&mut h, egui::Key::I);
     assert!(filmcraft_engine::clip_ops::source_view(&h.state().session, filmcraft_engine::project::ItemId(5)).unwrap().mark_in.is_none());
-    chord(&mut h, egui::Key::O, true, true);
+    alt_chord(&mut h, egui::Key::O);
     assert!(filmcraft_engine::clip_ops::source_view(&h.state().session, filmcraft_engine::project::ItemId(5)).unwrap().mark_out.is_none());
     assert_eq!(h.state().session.active_sequence().unwrap(), &before);
     assert_eq!(h.state().session.playhead(), program_time);
