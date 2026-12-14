@@ -233,7 +233,7 @@ fn quick_actions(app: &mut FilmcraftApp, ui: &mut egui::Ui, project_open: bool) 
     if project_open && clicked(&agent) {
         if agent_shown {
             // The same path as the panel's collapse: it hides the Agent panel and nothing else.
-            if let Err(error) = app.apply_dock(craft::behavior::dock::Action::set_minimized(crate::dock::PanelKind::Terminal, true)) {
+            if let Err(error) = app.apply_dock(craft::behavior::dock::Action::close(crate::dock::PanelKind::Terminal)) {
                 app.ui.status = error;
             }
         } else {
