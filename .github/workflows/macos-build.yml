@@ -1,0 +1,151 @@
+name: macOS build
+
+# Builds FilmCraft for macOS (Apple silicon + Intel, one universal app) and publishes a release
+# that installs in one terminal line:
+#
+#   curl -fsSL https://github.com/OWNER/REPO/releases/latest/download/install-macos.sh | sh
+#
+# Push a tag to build and publish:  git tag v0.21.1 && git push origin v0.21.1
+# Or run this workflow from the Actions tab (it uses the Cargo.toml version as the tag).
+#
+# The app is ad-hoc signed, not notarized: the installer clears the quarantine flag, and a Mac
+# without that step says the app is damaged. Notarization needs an Apple developer account and
+# three secrets (APPLE_ID, APPLE_PASSWORD, APPLE_TEAM_ID) that this workflow does not ask for.
+#
+# The workflow finds the app source itself: `filmcraft/` when the repository holds the whole
+# workshop (projects, automation, this app), or the repository root when it holds the app alone.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: macos-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-14 # Apple silicon
+            target: aarch64-apple-darwin
+          - runner: macos-13 # Intel
+            target: x86_64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    env:
+      # A runner has 3 cores and a little memory: fewer jobs keeps the link step from swapping.
+      CARGO_BUILD_JOBS: 2
+      # Smaller codegen units and thin LTO: the same app, with a link step that fits a runner.
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 16
+      CARGO_PROFILE_RELEASE_LTO: thin
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find the app source
+        id: src
+        run: |
+          if [ -f filmcraft/Cargo.toml ]; then echo "dir=filmcraft" >> "$GITHUB_OUTPUT"
+          else echo "dir=." >> "$GITHUB_OUTPUT"; fi
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ steps.src.outputs.dir }} -> target
+          key: macos-${{ matrix.target }}
+
+      - name: Build the app and the CLI
+        working-directory: ${{ steps.src.outputs.dir }}
+        run: |
+          cargo build --release --locked --target ${{ matrix.target }} -p filmcraft -p filmcraft-cli
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binaries-${{ matrix.target }}
+          path: |
+            ${{ steps.src.outputs.dir }}/target/${{ matrix.target }}/release/filmcraft
+            ${{ steps.src.outputs.dir }}/target/${{ matrix.target }}/release/filmcraft-cli
+          if-no-files-found: error
+          retention-days: 2
+
+  package:
+    name: package and publish
+    needs: build
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find the app source
+        id: src
+        run: |
+          if [ -f filmcraft/Cargo.toml ]; then echo "dir=filmcraft" >> "$GITHUB_OUTPUT"
+          else echo "dir=." >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: binaries-*
+          path: ${{ runner.temp }}/binaries
+
+      - name: Assemble the two architectures where package.sh looks for them
+        working-directory: ${{ steps.src.outputs.dir }}
+        run: |
+          for triple in aarch64-apple-darwin x86_64-apple-darwin; do
+            mkdir -p "target/$triple/release"
+            cp "$RUNNER_TEMP/binaries/binaries-$triple/filmcraft" "target/$triple/release/"
+            cp "$RUNNER_TEMP/binaries/binaries-$triple/filmcraft-cli" "target/$triple/release/"
+          done
+          lipo -archs target/aarch64-apple-darwin/release/filmcraft
+          lipo -archs target/x86_64-apple-darwin/release/filmcraft
+
+      - name: Package the universal app
+        working-directory: ${{ steps.src.outputs.dir }}
+        env:
+          # Ad-hoc signing: no certificate. The installer clears the quarantine flag instead.
+          MACOS_SIGN_IDENTITY: "-"
+        run: ./packaging/macos/package.sh --arch universal --skip-build
+
+      - name: Make the installer assets
+        working-directory: ${{ steps.src.outputs.dir }}
+        run: |
+          set -eu
+          VERSION="$(awk '/^\[workspace.package\]/ {f=1; next} /^\[/ {f=0} f && $1=="version" {gsub(/[" ]/,"",$3); print $3; exit}' Cargo.toml)"
+          DIST=dist/release
+          # The app as a zip: the terminal installer unpacks it with unzip, signature intact.
+          ditto -c -k --sequesterRsrc --keepParent "target/macos-package/FilmCraft.app" "$DIST/FilmCraft-macOS-universal.zip"
+          # A bare CLI binary and a stable name, so the installer's URL never changes.
+          cp "target/macos-package/filmcraft-cli-$VERSION-macos-universal/filmcraft-cli" "$DIST/filmcraft-cli-macOS-universal"
+          # The installer itself, with this repository baked in.
+          sed "s|@REPO@|${{ github.repository }}|g" packaging/macos/install.sh >"$DIST/install-macos.sh"
+          chmod +x "$DIST/install-macos.sh"
+          ls -lh "$DIST"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ${{ steps.src.outputs.dir }}
+        run: |
+          set -eu
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG="${{ github.ref_name }}"
+          else
+            VERSION="$(awk '/^\[workspace.package\]/ {f=1; next} /^\[/ {f=0} f && $1=="version" {gsub(/[" ]/,"",$3); print $3; exit}' Cargo.toml)"
+            TAG="v$VERSION"
+          fi
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "FilmCraft $TAG" \
+              --notes "macOS build (universal). Install in one line:
+
+                curl -fsSL https://github.com/${{ github.repository }}/releases/latest/download/install-macos.sh | sh
+              "
+          fi
+          gh release upload "$TAG" dist/release/*.dmg dist/release/*.zip dist/release/install-macos.sh --clobber
+          echo "published: https://github.com/${{ github.repository }}/releases/tag/$TAG"

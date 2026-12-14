@@ -1,0 +1,9 @@
+asset:        filmcraft-ai-1024.png
+title:        FilmCraft with AI built in, app icon, 1024 px
+author:       Johnny Carriere (FilmCraft owner), for the FilmCraft project
+source:       original work, drawn for this project with an image model, then cropped and resized
+license:      MIT OR Apache-2.0
+license-file: assets/app-icon/LICENSE.txt
+added:        2026-12-14 by Buffy (agent) for the FilmCraft owner
+notes:        Film frame with a bright spark, on a charcoal tile. The macOS release renders this
+              file into FilmCraft.icns at build time.
