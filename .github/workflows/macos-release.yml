@@ -59,7 +59,7 @@ jobs:
           done
 
           # The logo, at the sizes macOS asks for, as the app icon.
-          src="assets/app-icon/filmcraft-ai-1024.png"
+          src="assets/app-icon/filmcraft-logo-1024.png"
           iconset="$RUNNER_TEMP/FilmCraft.iconset"
           mkdir -p "$iconset"
           for size in 16 32 128 256 512; do

@@ -1,8 +1,8 @@
 asset:        favicon.png
 title:        FilmCraft web app icon (favicon and loading image), 128 px
-author:       Brandon Thomas (FilmCraft owner), for the FilmCraft project
-source:       original work (drawn by the owner in ArtCraft, then vectorised)
+author:       Johnny Carriere (FilmCraft owner), for the FilmCraft project
+source:       original work: the FilmCraft logo (a white F with an orange play triangle on a black tile), supplied by the owner as a 1254 px image
 license:      MIT OR Apache-2.0
 license-file: assets/app-icon/LICENSE.txt
-added:        2026-10-02 by Claude (agent) for Brandon Thomas
-notes:        Rendered from assets/app-icon/filmcraft.svg with resvg by packaging/icons.sh. Replaces the earlier hand-drawn favicon.svg.
+added:        2026-12-14 by Buffy (agent) for the FilmCraft owner
+notes:        Made from assets/app-icon/filmcraft-logo-1024.png by packaging/icons.sh.
