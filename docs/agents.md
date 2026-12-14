@@ -124,6 +124,24 @@ To register the server by hand, or for another MCP client, use the absolute bina
 claude mcp add filmcraft-headless -- /abs/path/filmcraft/target/release/filmcraft-cli mcp --demo
 ```
 
+### Opening the project in the window
+
+When the user asks you to open a project in FilmCraft, save it first, then run `file.open` with its
+absolute path. One call, no dialog: the window shows the project at once.
+
+```sh
+filmcraft-cli --bridge 127.0.0.1:9886 exec file.open path=/abs/path/project.fcproj
+```
+
+Through MCP it is `command_run {"id":"file.open","params":{"path":"/abs/path/project.fcproj"}}`.
+It answers `{path, schemaVersion, migrated, missingMedia, snapshot}`. Unsaved changes are kept as a
+snapshot unless the call passes `"force":true`; call `file.save` before it when the changes are
+yours.
+
+The headless servers (`mcp --headless`, `--demo`, `--project`) and `filmcraft-cli --project` open the
+file in their own session, not in the window. With no link to the window, open the file with the
+desktop (`xdg-open`, `open`, `start`): FilmCraft's entry takes a project path.
+
 ### Effect parameter replies
 
 `effects.setParam` returns `{"keyframes": n, "param": id, "value": value}` on success.

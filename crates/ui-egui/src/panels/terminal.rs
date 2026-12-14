@@ -234,12 +234,24 @@ fn context_files(dir: &Path, root: &Path) -> [String; 2] {
     text.push_str(&format!("- The desk folder is `{root}`. Read `{root}/AGENTS.md` first: the rules, the paths and the pipeline.\n"));
     text.push_str(&format!("- Edit the video with `{root}/bin/fc` from this folder, or with the `filmcraft` MCP tools. It prints JSON.\n"));
     text.push_str(&format!("- The command list is `{root}/docs/FILMCRAFT_COMMANDS.md`; recipes are in `{root}/docs/RECIPES.md`.\n"));
+    text.push_str(&format!(
+        "- Mix the sound before you export: `{root}/bin/fc-mix --project {slug} --measure` tags the dialogue, matches it to -16 LUFS, sets the music bed and ducks it. `{root}/docs/AUDIO.md` has the levels and the checks.\n"
+    ));
+    text.push_str(&format!(
+        "- Look at a still (`{root}/bin/fc frame {slug} <seconds>`) and confirm the export with `ffprobe` (length, size, codecs) before you call the video done.\n"
+    ));
     text.push_str(
         "- Work in this folder: it holds `project.fcproj` (the edit), `media/` (copies of the sources), `graphics/` (overlays) and `previews/` (stills).\n",
     );
     text.push_str(&format!("- Final videos go in `{root}/finished/`. Name them `{slug}-<what>.mp4`.\n"));
     text.push_str("- Never edit `project.fcproj` by hand. Use `bin/fc` and let it save.\n");
     text.push_str("- Never move or delete the source files.\n");
+    text.push_str(
+        "- To open this project in FilmCraft, save it, then run `file.open` with its absolute path in one call: `{\"id\":\"file.open\",\"params\":{\"path\":\"/abs/path/project.fcproj\"}}`. Send it through the `filmcraft` MCP server (`command_run`) or the CLI on the window's control port. The window shows it at once, with no dialog. `file.open` keeps unsaved changes as a snapshot unless the call passes `\"force\":true`.\n",
+    );
+    text.push_str(
+        "- With no link to the window, open the file with the desktop (`xdg-open` on Linux, `open` on macOS, `start` on Windows): FilmCraft's entry takes a project path. `bin/fc` works headless, so it does not open the window.\n",
+    );
     [text.clone(), text]
 }
 
@@ -1091,6 +1103,7 @@ mod tests {
             assert!(text.contains(&format!("`{}/bin/fc`", root.display())), "the CLI to work with: {text}");
             assert!(text.contains(&format!("`{}/finished/`", root.display())), "where the final video goes: {text}");
             assert!(text.contains("`agent-test-<what>.mp4`"), "the final name: {text}");
+            assert!(text.contains("file.open"), "how to open it in FilmCraft: {text}");
         }
         assert!(!root.join("CLAUDE.md").exists(), "the desk's own folder is left alone");
     }
