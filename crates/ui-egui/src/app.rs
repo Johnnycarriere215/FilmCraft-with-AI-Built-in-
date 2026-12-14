@@ -142,6 +142,7 @@ impl FilmcraftApp {
             background_close: false,
             hidden_to_tray: false,
             tray_stop: false,
+            window_icon: None,
             fonts_ready: false,
             font_source: appearance::FontSource::default(),
             timeline_view_of: None,
@@ -250,6 +251,14 @@ impl FilmcraftApp {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn with_file_panels(mut self, panels: craft::dialogs::service::FilePanels) -> Self {
         self.file_panels = Some(panels);
+        self
+    }
+
+    /// The window's own icon, as a PNG: sent to the window system on the first logic pass, so the
+    /// window list, the switcher and a frame the app does not draw show the app's logo. The desktop
+    /// app passes its build channel's icon.
+    pub fn with_window_icon(mut self, png: &'static [u8]) -> Self {
+        self.window_icon = Some(png);
         self
     }
 
@@ -465,6 +474,14 @@ impl FilmcraftApp {
         if !self.fonts_ready {
             ui.ctx().request_repaint();
             return;
+        }
+        // The window's own icon, once. A viewport command goes out with a drawn pass: the window
+        // list, the switcher and a frame the app does not draw then show FilmCraft's logo.
+        if let Some(png) = self.window_icon.take() {
+            match crate::window_icon::decode(png) {
+                Some(icon) => ui.ctx().send_viewport_cmd(egui::ViewportCommand::Icon(Some(std::sync::Arc::new(icon)))),
+                None => log::warn!("the window icon could not be decoded"),
+            }
         }
         let tag = i18n::bcp47(i18n::lang());
         frame.set_ui_language(Some(tag.as_str()));

@@ -86,6 +86,7 @@ pub mod tray;
 pub mod updates_ui;
 mod value_edit;
 pub mod widgets;
+mod window_icon;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -427,6 +428,8 @@ pub struct FilmcraftApp {
     pub hidden_to_tray: bool,
     /// The tray's Stop asked for the close: it is a real quit, where a window close hides.
     pub tray_stop: bool,
+    /// The window's own icon, sent to the window system on the first logic pass (`window_icon`).
+    pub(crate) window_icon: Option<&'static [u8]>,
     fonts_ready: bool,
     /// Where every language change installs the interface fonts from.
     font_source: appearance::FontSource,

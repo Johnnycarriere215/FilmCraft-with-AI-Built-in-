@@ -240,7 +240,43 @@ impl FilmcraftApp {
     }
 
     pub fn apply_dock(&mut self, action: Action<PanelKind>) -> Result<(), String> {
+        // The Agent panel folds away whole: a minimize hides that panel alone, and a restore brings it
+        // back. Its dock column and the panels beside it keep their place, and the header's Agent
+        // button opens it again. Sending the dock's own minimize here would fold the whole column.
+        if let Action::SetMinimized { panel: PanelKind::Terminal, minimized, .. } = action {
+            return if minimized { self.hide_agent_panel() } else { self.show_agent_panel() };
+        }
         self.apply_dock_all(vec![action])
+    }
+
+    /// Hides the Agent panel and nothing else. A close that would take another panel with it puts the
+    /// layout back, so the panels beside the Agent stay usable.
+    pub(crate) fn hide_agent_panel(&mut self) -> Result<(), String> {
+        if !self.ui.dock.contains(&PanelKind::Terminal) {
+            return Ok(());
+        }
+        let before = self.ui.dock.clone();
+        self.apply_dock_all(vec![Action::close(PanelKind::Terminal)])?;
+        let lost: Vec<String> = before
+            .panels()
+            .into_iter()
+            .filter(|panel| **panel != PanelKind::Terminal && !self.ui.dock.contains(*panel))
+            .map(|panel| panel.id().to_string())
+            .collect();
+        if !lost.is_empty() {
+            self.ui.dock = before;
+            return Err(format!("hiding the Agent panel would have closed {} too, so it stayed open", lost.join(", ")));
+        }
+        Ok(())
+    }
+
+    /// Shows the Agent panel again where it was: the header's Agent button and a restore ask for it.
+    pub(crate) fn show_agent_panel(&mut self) -> Result<(), String> {
+        if !self.ui.dock.contains(&PanelKind::Terminal) {
+            self.show_panel(PanelKind::Terminal);
+            return Ok(());
+        }
+        self.apply_dock_all(vec![Action::activate(PanelKind::Terminal)])
     }
 
     /// Clicking the Timeline brings the Program monitor to the front of its tab group, as in

@@ -232,7 +232,8 @@ fn quick_actions(app: &mut FilmcraftApp, ui: &mut egui::Ui, project_open: bool) 
     let agent = Button::new(agent_label).icon(IconId::new("sparkle_filled")).tooltip(agent_tip).enabled(project_open).automation_key("header.agent").show(ui);
     if project_open && clicked(&agent) {
         if agent_shown {
-            if let Err(error) = app.apply_dock(craft::behavior::dock::Action::close(crate::dock::PanelKind::Terminal)) {
+            // The same path as the panel's collapse: it hides the Agent panel and nothing else.
+            if let Err(error) = app.apply_dock(craft::behavior::dock::Action::set_minimized(crate::dock::PanelKind::Terminal, true)) {
                 app.ui.status = error;
             }
         } else {

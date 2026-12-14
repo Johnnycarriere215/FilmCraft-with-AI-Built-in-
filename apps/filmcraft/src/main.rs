@@ -445,15 +445,7 @@ fn apply_graphics(setup: &mut eframe::egui_wgpu::WgpuSetupCreateNew, mode: Mode)
 }
 
 fn native_options(agent: bool) -> eframe::NativeOptions {
-    #[cfg(target_os = "macos")]
-    let (stable, nightly): (&[u8], &[u8]) =
-        (include_bytes!("../../../assets/app-icon/filmcraft-macos-512.png"), include_bytes!("../../../assets/app-icon/filmcraft-nightly-macos-512.png"));
-    #[cfg(not(target_os = "macos"))]
-    let (stable, nightly): (&[u8], &[u8]) = (
-        include_bytes!("../../../assets/app-icon/hicolor/256x256/apps/ai.storyteller.filmcraft.png"),
-        include_bytes!("../../../assets/app-icon/filmcraft-nightly.png"),
-    );
-    let png = if build_flavor::COMPILED == build_flavor::BuildFlavor::NightlyV1 { nightly } else { stable };
+    let png = app_icon_png();
     let defaults = craft::behavior::placement::Defaults::new([1600.0, 980.0], [900.0, 560.0]);
     let mut spec = craft::ui::shell::app::AppSpec::new(filmcraft_ui_egui::os_window::app_id(), filmcraft_ui_egui::os_window::name(), defaults)
         .frame(frame_decision())
@@ -463,6 +455,21 @@ fn native_options(agent: bool) -> eframe::NativeOptions {
         spec = spec.automated();
     }
     craft::ui::shell::app::native_options(&spec)
+}
+
+/// The main window's icon PNG: the stable logo, or the Nightly channel's own. The window opens with
+/// it, and the app hands it to the window system itself (`with_window_icon`) so the window list, the
+/// switcher and a frame the app does not draw show it too.
+fn app_icon_png() -> &'static [u8] {
+    #[cfg(target_os = "macos")]
+    let (stable, nightly): (&[u8], &[u8]) =
+        (include_bytes!("../../../assets/app-icon/filmcraft-macos-512.png"), include_bytes!("../../../assets/app-icon/filmcraft-nightly-macos-512.png"));
+    #[cfg(not(target_os = "macos"))]
+    let (stable, nightly): (&[u8], &[u8]) = (
+        include_bytes!("../../../assets/app-icon/hicolor/256x256/apps/ai.storyteller.filmcraft.png"),
+        include_bytes!("../../../assets/app-icon/filmcraft-nightly.png"),
+    );
+    if build_flavor::COMPILED == build_flavor::BuildFlavor::NightlyV1 { nightly } else { stable }
 }
 
 /// Who draws the main window's frame: the window opens with it (`native_options`) and the runtime is told it
@@ -640,6 +647,9 @@ fn app_creator(
         let mut app = FilmcraftApp::new(session, &cc.egui_ctx)
             .with_file_panels(panels)
             .with_os_requests(os_requests.intake)
+            // The window's own icon: the window list, the switcher and a frame the app does not draw
+            // show FilmCraft's logo, not a generic mark.
+            .with_window_icon(app_icon_png())
             // A closed window leaves the app running in the background, its agent terminals with
             // it; the tray icon is the one way back or out.
             .with_background_close(&cc.egui_ctx);
