@@ -86,7 +86,11 @@ jobs:
           mkdir -p "$stage"
           ditto "$RUNNER_TEMP/FilmCraft.app" "$stage/FilmCraft.app"
           ln -s /Applications "$stage/Applications"
-          hdiutil create -volname "FilmCraft" -srcfolder "$stage" -ov -format UDZO "$RUNNER_TEMP/FilmCraft.dmg"
+          # makehybrid and convert build the image without attaching a device: `create -srcfolder`
+          # is flaky on CI runners ("Resource busy").
+          hdiutil makehybrid -hfs -hfs-volume-name "FilmCraft" -hfs-openfolder "$stage" -o "$RUNNER_TEMP/raw.dmg" "$stage"
+          hdiutil convert "$RUNNER_TEMP/raw.dmg" -format UDZO -imagekey zlib-level=9 -o "$RUNNER_TEMP/FilmCraft.dmg"
+          rm -f "$RUNNER_TEMP/raw.dmg"
           codesign --force --sign - "$RUNNER_TEMP/FilmCraft.dmg"
 
       - uses: actions/upload-artifact@v4
