@@ -1,8 +1,8 @@
 asset:        filmcraft.ico
 title:        FilmCraft app icon, Windows .ico (16-256 px)
-author:       Brandon Thomas (FilmCraft owner), for the FilmCraft project
-source:       original work (drawn by the owner in ArtCraft, then vectorised)
+author:       Johnny Carriere (FilmCraft owner), for the FilmCraft project
+source:       original work: the FilmCraft logo (a white F with an orange play triangle on a black tile), supplied by the owner as a 1254 px image
 license:      MIT OR Apache-2.0
 license-file: assets/app-icon/LICENSE.txt
-added:        2026-10-02 by Claude (agent) for Brandon Thomas
-notes:        PNG renders of filmcraft.svg (resvg) packed by cargo xtask ico in packaging/icons.sh. Embedded in filmcraft.exe by apps/filmcraft/build.rs.
+added:        2026-12-14 by Buffy (agent) for the FilmCraft owner
+notes:        Made from filmcraft-logo-1024.png by packaging/icons.sh and packed by cargo xtask ico. Embedded in filmcraft.exe by apps/filmcraft/build.rs.

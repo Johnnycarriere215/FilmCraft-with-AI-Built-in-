@@ -1,0 +1,8 @@
+asset:        filmcraft-logo-1024.png
+title:        FilmCraft logo, 1024 px master
+author:       Johnny Carriere (FilmCraft owner), for the FilmCraft project
+source:       original work: the FilmCraft logo (a white F with an orange play triangle on a black tile), supplied by the owner as a 1254 px image
+license:      MIT OR Apache-2.0
+license-file: assets/app-icon/LICENSE.txt
+added:        2026-12-14 by Buffy (agent) for the FilmCraft owner
+notes:        Master artwork: the owner's logo, rounded to the tile radius and resized to 1024 px. Every other icon is made from this file by packaging/icons.sh.

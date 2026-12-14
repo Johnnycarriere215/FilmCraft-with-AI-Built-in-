@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/app-icon/filmcraft-ai-1024.png" width="144" height="144" alt="FilmCraft icon: a film frame with a bright AI spark">
+  <img src="assets/app-icon/filmcraft-logo-1024.png" width="144" height="144" alt="FilmCraft logo: a white F with an orange play triangle, on a black tile">
 </p>
 
 <h1 align="center">FilmCraft with AI built in</h1>
