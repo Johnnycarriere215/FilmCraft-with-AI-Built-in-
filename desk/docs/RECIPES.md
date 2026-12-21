@@ -5,7 +5,7 @@ param exists in this build (checked with `describe`); the parts marked *Verified
 The last section says what was not. See `docs/FILMCRAFT_COMMANDS.md` for the wider command list.
 
 ```sh
-cd /home/johnny/Filmcraft-Editing
+cd ~/Filmcraft-Editing
 FC=./.tools/bin/filmcraft-cli
 ```
 
@@ -19,7 +19,7 @@ Two rules that prevent most mistakes:
 Make a project once, then keep editing the same file:
 
 ```sh
-$FC exec file.newProject name="My Film" --save-as /home/johnny/Filmcraft-Editing/projects/my-film/my-film.fcproj
+$FC exec file.newProject name="My Film" --save-as ~/Filmcraft-Editing/projects/my-film/my-film.fcproj
 ```
 
 ---
