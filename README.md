@@ -25,9 +25,13 @@ One line, in Terminal:
 curl -fsSL https://raw.githubusercontent.com/Johnnycarriere215/FilmCraft-with-AI-Built-in-/main/install.sh | sh
 ```
 
-It downloads the newest release, puts **FilmCraft.app** into `/Applications` (or `~/Applications`
-when that folder is not writable), clears the macOS download mark and opens the app. The same app
-runs on Apple silicon and on Intel Macs.
+It uses only the tools every Mac ships with, so nothing has to be installed first. It downloads the
+newest release, puts **FilmCraft.app** into `/Applications` (or `~/Applications` when that folder is
+not writable), clears the macOS download mark and opens the app. The same app runs on Apple silicon
+and on Intel Macs.
+
+If macOS still blocks a downloaded app, open **System Settings > Privacy & Security** and click
+**Open Anyway**, or in Terminal run `xattr -cr /Applications/FilmCraft.app`.
 
 To install a named version:
 
