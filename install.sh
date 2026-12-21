@@ -3,11 +3,14 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/Johnnycarriere215/FilmCraft-with-AI-Built-in-/main/install.sh | sh
 #
-# It uses only the tools every Mac ships with (curl, hdiutil, ditto, xattr). Nothing else is
-# needed: no Homebrew, no Python, no Xcode. The app runs on Apple silicon and on Intel Macs.
+# It uses only the tools every Mac ships with (curl, hdiutil, ditto, xattr, pgrep). Nothing else
+# is needed: no Homebrew, no Python, no Xcode. The app runs on Apple silicon and on Intel Macs.
+# Run the same line again to update to the newest release.
 #
 # The app goes into /Applications when this user may write there, else into ~/Applications.
-# Set FILMCRAFT_VERSION=1.0.2 to install a named release instead of the newest one.
+# Options (environment):
+#   FILMCRAFT_VERSION   a release such as 1.0.3 (default: the newest one)
+#   FILMCRAFT_NO_OPEN   set to 1 to install without starting the app
 set -eu
 
 repo="Johnnycarriere215/FilmCraft-with-AI-Built-in-"
@@ -20,17 +23,24 @@ fi
 
 version="${FILMCRAFT_VERSION:-latest}"
 
-download() {
-    curl -fL --retry 3 --progress-bar "$1" -o "$work/$name.dmg"
-}
-
 work="$(mktemp -d)"
 mount="$work/volume"
+dmg="$work/$name.dmg"
+mounted=0
 cleanup() {
-    hdiutil detach "$mount" -quiet >/dev/null 2>&1 || true
+    if [ "$mounted" = 1 ]; then
+        hdiutil detach "$mount" -quiet >/dev/null 2>&1 || true
+    fi
     rm -rf "$work"
 }
 trap cleanup EXIT INT TERM
+
+# Downloads `$1` as the disk image. Fails on a network error, an error page or a cut-off file.
+download() {
+    rm -f "$dmg"
+    curl -fL --retry 4 --retry-delay 2 --connect-timeout 20 --progress-bar "$1" -o "$dmg" || return 1
+    hdiutil imageinfo "$dmg" >/dev/null 2>&1
+}
 
 if [ "$version" = "latest" ]; then
     url="https://github.com/$repo/releases/latest/download/$name.dmg"
@@ -43,22 +53,30 @@ if ! download "$url"; then
     # The newest release may have no Mac file yet. Use the newest release that has one.
     if [ "$version" = "latest" ]; then
         echo "The newest release has no $name.dmg. Checking older releases..."
-        for url in $(curl -fsL "https://api.github.com/repos/$repo/releases?per_page=30" | grep -o "https://[^\"]*/$name.dmg" | head -30); do
+        urls="$(curl -fsL --retry 2 --retry-delay 2 --connect-timeout 20 \
+            "https://api.github.com/repos/$repo/releases?per_page=30" \
+            | grep -o "https://[^\"]*/$name.dmg" | head -30 || true)"
+        for url in $urls; do
             echo "Downloading $name from $url"
             if download "$url"; then
                 break
             fi
         done
     fi
-    if [ ! -s "$work/$name.dmg" ]; then
-        echo "Could not download $name. Check the release at https://github.com/$repo/releases" >&2
+    if [ ! -s "$dmg" ] || ! hdiutil imageinfo "$dmg" >/dev/null 2>&1; then
+        echo "Could not download a good $name disk image." >&2
+        echo "Check https://github.com/$repo/releases, or try again." >&2
         exit 1
     fi
 fi
 
 mkdir -p "$mount"
 echo "Opening the disk image"
-hdiutil attach "$work/$name.dmg" -nobrowse -quiet -mountpoint "$mount"
+if ! hdiutil attach "$dmg" -nobrowse -quiet -mountpoint "$mount"; then
+    echo "Could not open $name.dmg. Try again, or download it from https://github.com/$repo/releases" >&2
+    exit 1
+fi
+mounted=1
 
 target="/Applications"
 if [ ! -w "$target" ]; then
@@ -75,7 +93,21 @@ ditto "$mount/$name.app" "$target/$name.app"
 xattr -cr "$target/$name.app" >/dev/null 2>&1 || true
 
 echo "Installed $target/$name.app"
-if ! open "$target/$name.app"; then
+
+if [ "${FILMCRAFT_NO_OPEN:-0}" = "1" ]; then
+    exit 0
+fi
+
+# `open` brings a running copy to the front; that copy still runs the old version.
+if pgrep -x "$name" >/dev/null 2>&1; then
+    echo "FilmCraft is open now. Quit it and open it again to use the new version."
+    open "$target/$name.app" >/dev/null 2>&1 || true
+    exit 0
+fi
+
+if open "$target/$name.app" && sleep 2 && pgrep -x "$name" >/dev/null 2>&1; then
+    echo "FilmCraft is open."
+else
     echo "FilmCraft is installed, but macOS did not open it."
     echo "Open System Settings > Privacy & Security, and click Open Anyway."
 fi

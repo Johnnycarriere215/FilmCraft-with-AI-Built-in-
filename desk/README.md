@@ -4,6 +4,21 @@ A studio an agent can run: cut video with FilmCraft headless, mix the sound, ren
 drop the finished file in one folder. It is the tool set this repository's agents use, kept here so
 a studio can be set up anywhere from the repo and so the editing knowledge ships with FilmCraft.
 
+## Install the FilmCraft app
+
+On macOS, one line in Terminal:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Johnnycarriere215/FilmCraft-with-AI-Built-in-/main/install.sh | sh
+```
+
+It needs only the tools every Mac has. It puts FilmCraft in `/Applications` and opens it. Run the
+same line again to update. If macOS blocks the app, open System Settings > Privacy & Security and
+click Open Anyway.
+
+On Linux, download the AppImage or the tar.gz from the
+[releases page](https://github.com/Johnnycarriere215/FilmCraft-with-AI-Built-in-/releases).
+
 ## What is here
 
 | Path | What it is |

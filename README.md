@@ -28,7 +28,7 @@ curl -fsSL https://raw.githubusercontent.com/Johnnycarriere215/FilmCraft-with-AI
 It uses only the tools every Mac ships with, so nothing has to be installed first. It downloads the
 newest release, puts **FilmCraft.app** into `/Applications` (or `~/Applications` when that folder is
 not writable), clears the macOS download mark and opens the app. The same app runs on Apple silicon
-and on Intel Macs.
+and on Intel Macs. Run the same line again to update to the newest release.
 
 If macOS still blocks a downloaded app, open **System Settings > Privacy & Security** and click
 **Open Anyway**, or in Terminal run `xattr -cr /Applications/FilmCraft.app`.
@@ -36,13 +36,15 @@ If macOS still blocks a downloaded app, open **System Settings > Privacy & Secur
 To install a named version:
 
 ```sh
-FILMCRAFT_VERSION=1.0.0 curl -fsSL https://raw.githubusercontent.com/Johnnycarriere215/FilmCraft-with-AI-Built-in-/main/install.sh | sh
+FILMCRAFT_VERSION=1.0.3 curl -fsSL https://raw.githubusercontent.com/Johnnycarriere215/FilmCraft-with-AI-Built-in-/main/install.sh | sh
 ```
 
 You can also open the [releases page](https://github.com/Johnnycarriere215/FilmCraft-with-AI-Built-in-/releases),
 download `FilmCraft.dmg`, open it and drag FilmCraft into Applications.
 
-**Windows and Linux:** build from source (below). The macOS DMG is the only signed release here.
+**Linux:** download the AppImage (make it executable and run it) or the tar.gz (unpack it and run
+`bin/filmcraft`) from the [releases page](https://github.com/Johnnycarriere215/FilmCraft-with-AI-Built-in-/releases).
+**Windows:** build from source (below). The macOS build is signed ad hoc, not notarized by Apple.
 
 ## What it does
 
