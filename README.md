@@ -42,8 +42,22 @@ FILMCRAFT_VERSION=1.0.3 curl -fsSL https://raw.githubusercontent.com/Johnnycarri
 You can also open the [releases page](https://github.com/Johnnycarriere215/FilmCraft-with-AI-Built-in-/releases),
 download `FilmCraft.dmg`, open it and drag FilmCraft into Applications.
 
-**Linux:** download the AppImage (make it executable and run it) or the tar.gz (unpack it and run
-`bin/filmcraft`) from the [releases page](https://github.com/Johnnycarriere215/FilmCraft-with-AI-Built-in-/releases).
+## Install on Linux
+
+One line, in Terminal (x86_64):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Johnnycarriere215/FilmCraft-with-AI-Built-in-/main/install-linux.sh | sh
+```
+
+It needs only what a Linux desktop has (`curl` or `wget`, `tar`, `bash`). No sudo: FilmCraft goes
+into `~/.local`, with its app menu entry and icon. Run the same line again to update. Set
+`FILMCRAFT_PREFIX=/usr/local` with `sudo` to install for all users.
+
+You can also download `filmcraft-0.21.1-linux-x86_64.AppImage` (make it executable and run it) or
+`filmcraft-0.21.1-linux-x86_64.tar.gz` (unpack it and run `bin/filmcraft`) from the
+[releases page](https://github.com/Johnnycarriere215/FilmCraft-with-AI-Built-in-/releases).
+
 **Windows:** build from source (below). The macOS build is signed ad hoc, not notarized by Apple.
 
 ## What it does

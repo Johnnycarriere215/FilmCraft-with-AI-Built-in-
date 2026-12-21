@@ -16,7 +16,16 @@ It needs only the tools every Mac has. It puts FilmCraft in `/Applications` and 
 same line again to update. If macOS blocks the app, open System Settings > Privacy & Security and
 click Open Anyway.
 
-On Linux, download the AppImage or the tar.gz from the
+On Linux (x86_64), one line in Terminal:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Johnnycarriere215/FilmCraft-with-AI-Built-in-/main/install-linux.sh | sh
+```
+
+It needs no sudo and puts FilmCraft in `~/.local`, with its app menu entry. Run the same line again
+to update.
+
+You can also download the AppImage or the tar.gz from the
 [releases page](https://github.com/Johnnycarriere215/FilmCraft-with-AI-Built-in-/releases).
 
 ## What is here
