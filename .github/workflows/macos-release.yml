@@ -23,7 +23,7 @@ jobs:
   dmg:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Rust
         uses: dtolnay/rust-toolchain@stable
@@ -93,7 +93,7 @@ jobs:
           rm -f "$RUNNER_TEMP/raw.dmg"
           codesign --force --sign - "$RUNNER_TEMP/FilmCraft.dmg"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: FilmCraft-dmg
           path: ${{ runner.temp }}/FilmCraft.dmg
@@ -103,7 +103,7 @@ jobs:
     needs: dmg
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: FilmCraft-dmg
           path: dist
