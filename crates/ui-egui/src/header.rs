@@ -163,6 +163,23 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
             if clicked(&discord) {
                 crate::links::open(app, &ctx, crate::links::DISCORD);
             }
+            // Update: checks this project's GitHub releases and installs a newer one when asked.
+            let (update_label, update_tip) = match &app.release_update.state {
+                crate::release_update::State::Available { tag } => {
+                    (tlf!("Update to {tag}", tag = tag.as_str()), tlf!("FilmCraft {tag} is ready to install", tag = tag.as_str()))
+                }
+                crate::release_update::State::Installing { .. } => {
+                    (tl!("Updating…").to_string(), tl!("FilmCraft is downloading and installing the update").to_string())
+                }
+                crate::release_update::State::Installed { .. } => {
+                    (tl!("Restart to Update").to_string(), tl!("Restart FilmCraft to use the new version").to_string())
+                }
+                _ => (tl!("Update").to_string(), tl!("Check for a newer FilmCraft release and update it").to_string()),
+            };
+            let update = Button::new(update_label).icon(IconId::new("import")).tooltip(update_tip).automation_key("header.update").show(ui);
+            if clicked(&update) {
+                crate::release_update::open(app);
+            }
             let rows: Vec<CommandRef> = WORKSPACE_ACTIONS.iter().map(|action| CommandRef::new(format!("window.workspace.{action}"))).collect();
             // The workspace lays out the editor's panels; picked on Home, it is the layout the editor opens in.
             let switched = WorkspaceSwitcher::new(&app.workspaces)

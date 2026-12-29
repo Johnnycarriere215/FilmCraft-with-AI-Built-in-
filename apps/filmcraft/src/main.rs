@@ -663,10 +663,10 @@ fn app_creator(
             // A project opened at launch shows in the editor, whatever page the last session left.
             app.ui.mode = filmcraft_ui_egui::state::Mode::Edit;
         }
-        app.set_startup_update_check(session_notice.is_none());
+        // Updates come from this project's own GitHub releases through the Update button
+        // (`release_update`); the suite updater and its startup check are off.
+        app.disable_updates();
         if let Some(health) = session_notice {
-            // Updated by ArtCraft Launcher, never by the stable updater.
-            app.disable_updates();
             if health.previous_unclean || health.warning {
                 let message = if health.previous_unclean {
                     "The previous FilmCraft Nightly session did not finish normally. You can report a problem from About. No diagnostics have been sent."

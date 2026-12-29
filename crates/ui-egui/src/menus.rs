@@ -1187,7 +1187,7 @@ fn route_command(
             return Ok(Value::Null);
         }
         "app.checkForUpdates" => {
-            let _ = crate::updates_ui::check(app);
+            crate::release_update::open(app);
             return Ok(serde_json::Value::Null);
         }
         "app.about" => {

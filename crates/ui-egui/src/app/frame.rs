@@ -7,7 +7,7 @@ use craft::ui::runtime::env::WindowKey;
 use craft::ui::sections::{DialogRole, FooterButton};
 use craft::ui::shell::{AppShell, ScreenMode};
 
-use super::{FilmcraftApp, Tick, header, panels, state, updates_ui};
+use super::{FilmcraftApp, Tick, header, panels, release_update, state, updates_ui};
 use crate::i18n::{I18N, lang};
 
 impl FilmcraftApp {
@@ -162,6 +162,7 @@ impl FilmcraftApp {
         // after the panels, so a Cancel pressed in this pass wins over a download finishing in it
         panels::speech_model::poll(self, &ctx);
         updates_ui::show(self, ui);
+        release_update::show(self, ui);
 
         if cancel_job && let Some(job) = &job {
             // Go through the command so a Warp Stabilizer analysis also sees its stop flag; a bare

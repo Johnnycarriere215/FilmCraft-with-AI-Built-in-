@@ -100,6 +100,7 @@ impl FilmcraftApp {
             scrub: Default::default(),
             dialog: None,
             updates_rt: Default::default(),
+            release_update: Default::default(),
             native_dialog: None,
             textures: HashMap::new(),
             thumb_used: HashMap::new(),
@@ -391,6 +392,7 @@ impl FilmcraftApp {
         // poll asks for the next frame, so its finished frames would wait for the mouse (#2438 review)
         self.frames.set_context(ctx);
         updates_ui::tick(self, ctx);
+        release_update::tick(self, ctx);
         #[cfg(not(target_arch = "wasm32"))]
         self.tick_media_refresh(ctx, now);
     }

@@ -3839,3 +3839,32 @@
 	{n} items. Open one to see its tracks.	{n} elementos. Abre uno para ver sus pistas.
 	{size} MB	{size} MB
 	← Results	← Resultados
+	Checking for updates	Buscando actualizaciones
+	Looking for a newer FilmCraft release…	Buscando una versión más reciente de FilmCraft…
+	Hide	Ocultar
+	FilmCraft is up to date	FilmCraft está actualizado
+	FilmCraft {current} is the newest release.	FilmCraft {current} es la versión más reciente.
+	Check Again	Comprobar de nuevo
+	Update available	Actualización disponible
+	FilmCraft {tag} is available.	FilmCraft {tag} está disponible.
+	FilmCraft downloads and installs the update by itself. Restart FilmCraft after the update to use it.	FilmCraft descarga e instala la actualización por sí solo. Reinicia FilmCraft después de actualizar para usarla.
+	Later	Más tarde
+	Update Now	Actualizar ahora
+	Updating FilmCraft	Actualizando FilmCraft
+	FilmCraft is downloading and installing {tag}…	FilmCraft está descargando e instalando {tag}…
+	Update installed	Actualización instalada
+	FilmCraft {tag} is installed. Save your project, then restart FilmCraft to use it.	FilmCraft {tag} está instalado. Guarda tu proyecto y reinicia FilmCraft para usarlo.
+	FilmCraft {tag} is installed. Restart FilmCraft to use it.	FilmCraft {tag} está instalado. Reinicia FilmCraft para usarlo.
+	Restart Now	Reiniciar ahora
+	Couldn't install the update	No se pudo instalar la actualización
+	Try Again	Intentar de nuevo
+	Couldn't check for updates	No se pudieron buscar actualizaciones
+	Couldn't restart FilmCraft. Open it again from your app menu.	No se pudo reiniciar FilmCraft. Ábrelo de nuevo desde tu menú de aplicaciones.
+	Update to {tag}	Actualizar a {tag}
+	FilmCraft {tag} is ready to install	FilmCraft {tag} está listo para instalarse
+	Updating…	Actualizando…
+	FilmCraft is downloading and installing the update	FilmCraft está descargando e instalando la actualización
+	Restart to Update	Reiniciar para actualizar
+	Restart FilmCraft to use the new version	Reinicia FilmCraft para usar la nueva versión
+	Update	Actualizar
+	Check for a newer FilmCraft release and update it	Busca una versión más reciente de FilmCraft y la actualiza

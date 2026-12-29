@@ -158,6 +158,31 @@ fi
 
 bash "$work/$root/install.sh" --prefix "$prefix"
 
+# Record the installed release so the app's Update button knows which release it runs.
+stamp_dir="${XDG_DATA_HOME:-$HOME/.local/share}/filmcraft"
+stamp_tag=""
+if [ "$version" != "latest" ]; then
+    stamp_tag="v$tag"
+else
+    case "$url" in
+        */releases/download/*)
+            stamp_tag="${url#*/releases/download/}"
+            stamp_tag="${stamp_tag%%/*}"
+            ;;
+    esac
+    if [ -z "$stamp_tag" ] || [ "$stamp_tag" = "latest" ]; then
+        stamp_tag="$(fetch_text "https://api.github.com/repos/$repo/releases/latest" 2>/dev/null \
+            | grep -o '"tag_name": *"v[0-9][^"]*"' | head -1 | sed 's/.*"\(v[0-9][^"]*\)"$/\1/' || true)"
+    fi
+    if [ -z "$stamp_tag" ] && have curl; then
+        stamp_tag="$(curl -fsSI "https://github.com/$repo/releases/latest" 2>/dev/null \
+            | tr -d '\r' | sed -n 's#^[Ll]ocation: .*/tag/\(v[^ ]*\)$#\1#p' | head -1 || true)"
+    fi
+fi
+if [ -n "$stamp_tag" ]; then
+    mkdir -p "$stamp_dir" && printf '%s\n' "$stamp_tag" > "$stamp_dir/installed-release" || true
+fi
+
 case ":${PATH:-}:" in
     *":$prefix/bin:"*) ;;
     *) echo "To start FilmCraft from a terminal, add $prefix/bin to PATH." ;;

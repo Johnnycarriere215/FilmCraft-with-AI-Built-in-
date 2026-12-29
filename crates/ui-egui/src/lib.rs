@@ -76,6 +76,7 @@ pub mod panels;
 pub mod perf;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod play_ahead;
+pub mod release_update;
 pub mod scope_worker;
 pub mod scrub;
 pub mod sequence_tabs;
@@ -316,6 +317,8 @@ pub struct FilmcraftApp {
     pub scrub: scrub::ScrubAudio,
     pub dialog: Option<Dialog>,
     pub(crate) updates_rt: updates_ui::Runtime,
+    /// The Update button: release checks and self-updates from this project's GitHub releases.
+    pub(crate) release_update: release_update::Runtime,
     /// The native file dialog the host is showing ([`Self::pick`]).
     native_dialog: Option<native_dialogs::PendingDialog>,
     /// Named textures (monitors, thumbnails) with the key they show.
