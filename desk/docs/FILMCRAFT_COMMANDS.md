@@ -401,7 +401,7 @@ picture. Edit it later with `graphics.setText {"clip":id, "text":str}` and style
 {"id":"graphics.set","params":{"clip":22,"props":{"fill_color":"#ffcc00","background":true,"position":[960,900]}}}
 ```
 
-### Rendered overlays (Remotion, PNG, ProRes with alpha)
+### Rendered overlays (Blood graphics, PNG, ProRes with alpha)
 Import the rendered file and place it on a track above the picture:
 ```jsonl
 {"id":"file.import","params":{"paths":["/abs/graphics/title.mov"]}}

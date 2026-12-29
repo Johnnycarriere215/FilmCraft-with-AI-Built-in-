@@ -1,7 +1,7 @@
 # FilmCraft Desk — instructions for AI agents
 
 This folder is a headless video studio. You cut video with **FilmCraft** (no window opens) and
-make overlays with **Remotion**. Everything stays in this folder.
+make overlays with the **Blood graphics app** (`gfx/blood/`). Everything stays in this folder.
 
 ## Where everything goes — read this first
 
@@ -9,7 +9,7 @@ make overlays with **Remotion**. Everything stays in this folder.
 |---|---|---|
 | Source media (copies) | `projects/<slug>/media/` | `fc_import` copies it here |
 | The edit itself | `projects/<slug>/project.fcproj` | `fc_new_project`, then `fc_commands` only |
-| Remotion renders | `projects/<slug>/graphics/` | `fc_gfx_render` |
+| Graphics renders | `projects/<slug>/graphics/` | `fc_gfx_render` |
 | Stills you check | `projects/<slug>/previews/` | `fc_frame` |
 | **The final video** | **`finished/<name>.mp4`** | **`fc_export`** |
 
@@ -129,6 +129,10 @@ right without a measurement.
 `bin/fc-music` adds a music bed in one step: it takes the track, imports it, places it on A1, sets
 its level and fades it out.
 
+For promo videos, `bin/fc-sound` adds synced sound effects to a music track, ducks the music around
+hits and writes a mastered WAV (-14 LUFS, -1 dBTP, 48 kHz 24-bit). Write the cues in
+`gfx/cues/<name>.json`; use the WAV with `filmcraft-gfx render ... --audio=`. See `gfx/README.md`.
+
 ```sh
 bin/fc-music --project my-video --url https://audio.ngfiles.com/1061000/1061656_cYsmix---Freya.mp3 --db -18 --fade 2
 bin/fc-music --project my-video --file /abs/music.mp3 --db -20 --fade 3 --start 1.5
@@ -230,7 +234,7 @@ Useful ids: `timeline.place`, `timeline.razor`, `timeline.trim`, `sequence.addEd
 `sequence.applyVideoTransition`, `sequence.applyAudioTransition`, `effects.apply`,
 `effects.setParam`, `clip.audioGain`, `markers.add`, `sequence.inspect`, `project.inspect`.
 
-## Remotion graphics
+## Graphics (Blood)
 
 `fc_gfx_list` shows the templates and their props. All render with a transparent background.
 
@@ -243,6 +247,14 @@ Useful ids: `timeline.place`, `timeline.razor`, `timeline.trim`, `sequence.addEd
 | `Caption` | one subtitle line | `text`, `highlightWord`, `y` |
 | `Countdown` | 3-2-1 | `from`, `label` |
 | `ArcadeTag` | small corner label, game HUD look | `text`, `subtext`, `x`, `y`, `size` |
+| `BloodHero` | Blood language promo, site style | none (uses `durationInFrames`, `fps`) |
+| `BloodFast` | Blood speed numbers board | none |
+| `BloodInstall` | Blood terminal install card | none |
+| `DeskStudio` | FilmCraft Desk promo, 12 s | none; props can add `supersample`, `finish`, `grain`, `vignette` |
+| `DeskGfx` | FilmCraft GFX promo, 8 s | same |
+| `DeskVertical` | FilmCraft Desk vertical short, 8 s, 1080x1920 | same |
+| `DeskFilm` | FilmCraft Desk promo, cutting-room look, 12 s | none; add `supersample` for 2x |
+| `DeskFilmVertical` | FilmCraft Desk vertical short, cutting-room look, 8 s, 1080x1920 | same |
 
 `ArcadeTag` is the plain one: monospace, uppercase, hard shadow, no panel and no bounce. Use it
 when a big centered card would look too generic. Keep it out of the game's own HUD corners:
@@ -252,8 +264,10 @@ when a big centered card would look too generic. Keep it out of the game's own H
 frame size and rate unless you pass `width`, `height`, `fps`. Pass `alpha: false` for an opaque
 H.264 MP4. Then `fc_import` the path and place it on `"new"` (a track above the picture).
 
-The Remotion project is in `gfx/`. To add a graphic, make a composition in `gfx/src/`, register
-it in `gfx/Root.tsx`, and add it to `gfx/compositions.json` so `fc_gfx_list` sees it.
+The graphics app is in `gfx/blood/` (Blood, with the `motion` package for springs). To add a
+graphic, add a `.blood` composition in `gfx/blood/comps.blood`, add it to the dispatch in
+`gfx/blood/main.blood`, rebuild with `blood build -o filmcraft-gfx`, and add it to
+`gfx/compositions.json` so `fc_gfx_list` sees it.
 
 ## Export
 
@@ -268,3 +282,20 @@ installed if you need to confirm duration and codecs.
 - A command failed → read the error, `fc_inspect {what: "sequence"}` to see the real ids and
   clip numbers, then retry.
 - Placeholder frames in the export → the media file moved or was deleted. Re-import it.
+
+## Promo polish pass
+
+For promo and social videos, use the "cutting room" house style (full detail in `gfx/README.md`):
+
+- Write the composition in `gfx/blood/comps.blood` and register it in `main.blood`,
+  `gfx/compositions.json`, `gfx/README.md` and this file.
+- Light ground `#E7E6E1`, surface `#FBFAF7`, ink `#181817`, secondary `#5F5C56`, one cobalt accent
+  `#1F3FCB`. Flat panels and hairlines only: no grain, vignette, glow, gradients or pills.
+- Fonts: `FAM_PAL` (P052) for statements, `FAM_HELV` (Nimbus Sans) for UI, `FAM_COUR`
+  (Nimbus Mono PS) for commands. Do not use Syne, Instrument Serif, Gloock, Anton or IBM Plex Mono.
+- Sentence-case copy, no all-caps eyebrows, no single highlighted word. Show the real product and
+  real commands from this repo.
+- Sound: write a cue sheet in `gfx/cues/`, render it with `bin/fc-sound` (-14 LUFS, -1 dBTP), and
+  sync each cue to the motion. Pass the mastered WAV with `--audio=`.
+- Render with `"supersample":2` only (no `"finish"`). Check stills at key frames, `ffprobe` the
+  final file, and view one decoded frame.

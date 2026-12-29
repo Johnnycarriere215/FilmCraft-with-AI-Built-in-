@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# FilmCraft Desk: design and master a short promo mix (music bed + synced effects + loudness).
+set -euo pipefail
+exec /usr/bin/python3 "$(dirname "$0")/../automation/fc_sound.py" "$@"

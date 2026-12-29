@@ -42,16 +42,17 @@ You can also download the AppImage or the tar.gz from the
 | `bin/fc-mix` | One command that tags the dialogue, matches it, sets the music bed and ducks it. |
 | `bin/fc-music` | Adds one music bed: import, place, level, fade. |
 | `bin/fc-status` | Names the session (`--title`) and writes the project's state on its tab in the Agent panel. |
-| `automation/` | The Python behind those four commands. |
+| `bin/fc-sound` | Sound pass for promos: synced synthesized cues over music, music ducking and a -14 LUFS master. |
+| `automation/` | The Python behind those commands. |
 
 ## Set up a studio
 
 1. Copy this folder's contents into an empty studio folder, for example `~/Filmcraft-Editing`.
-2. Make the four commands runnable: `chmod +x bin/fc bin/fc-mix bin/fc-music bin/fc-status`.
+2. Make the commands runnable: `chmod +x bin/fc bin/fc-mix bin/fc-music bin/fc-status bin/fc-sound`.
 3. Check the machine: `bin/fc doctor`. It needs `filmcraft-cli` (a FilmCraft build or a release)
    and `ffmpeg`/`ffprobe`.
-4. Make the folders the rules name: `projects/`, `finished/`, `gfx/` (only when you render Remotion
-   graphics), `docs/`, `bin/`, `automation/`.
+4. Make the folders the rules name: `projects/`, `finished/`, `gfx/` (graphics are rendered by the
+   Blood app in `gfx/blood/`), `docs/`, `bin/`, `automation/`.
 5. Try it: `bin/fc new --name "Test"`, `bin/fc ls`.
 
 The desktop app reads the same project: open `projects/<slug>/project.fcproj` in FilmCraft whenever

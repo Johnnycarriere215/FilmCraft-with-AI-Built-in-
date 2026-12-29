@@ -192,3 +192,39 @@ Not checked: a recorded automation pass (`mixer.recordStart` … `mixer.recordSt
 the 5.1 panner, submix routing with `mixer.setStrip output`, sends, `solo`, the Audio Clip Mixer
 (`clipMixer.set`), the repair and clarity keys of `essentialSound.set`, `--master-db` applied (only
 the dry run was seen), and ducking against `sfx` or `ambience`.
+
+## 7. Promo sound pass (`bin/fc-sound`)
+
+Promo videos have no dialogue, so the mix is music plus a few short cues. `bin/fc-sound` builds that
+mix offline: it synthesizes each cue from a JSON cue sheet, mixes it over a music track, ducks the
+music 3 dB for 140 ms around each `thud`, adds short fades and gentle filtering, and runs two-pass
+`loudnorm` to -14 LUFS and -1.5 dBTP target (final true peak stays under -1 dBTP). Output is a
+48 kHz 24-bit stereo WAV. It prints a JSON report with the cue list, cue types and measured loudness.
+
+Cue sheet (`gfx/cues/desk-film.json`):
+
+```json
+[
+  {"t": 0.12, "type": "whoosh", "gain": 0.24, "pan": -0.1},
+  {"t": 1.00, "type": "thud", "gain": 0.40},
+  {"t": 1.90, "type": "snip", "gain": 0.72, "pan": 0.12}
+]
+```
+
+Cue types: `tick`, `key`, `snip`, `pop`, `thud`, `whoosh`, `riser`. `t` is seconds, `gain` is
+0..1, `pan` is -1..1 (optional).
+
+```sh
+bin/fc-sound --music gfx/music/desk-studio.mp3 --cues gfx/cues/desk-film.json --duration 12 --out /tmp/desk-film.wav
+bin/fc-sound --music gfx/music/desk-vertical.mp3 --cues gfx/cues/desk-film-vertical.json --duration 8 --out /tmp/desk-film-vertical.wav
+```
+
+Sync cues to the picture: whoosh on a scene change, thud on a landed headline, snip on the cut, pop
+on the title clip, tick on the music duck. Then pass the mastered WAV to the renderer with
+`--audio=/tmp/desk-film.wav`.
+
+Verified on this computer: the 12 s DeskFilm mix measured -13.94 LUFS integrated with true peak
+-1.47 dB; the 8 s vertical mix measured -14.12 LUFS with true peak -1.34 dB. Cue RMS against a
+music-only render (24-bit WAV decoded directly): DeskFilm thud at 1.0 s 0.217 vs 0.051, pop at
+2.8 s 0.222 vs 0.160; vertical pop at 2.8 s 0.113 vs 0.004 and thud at 4.0 s 0.283 vs 0.185.
+Not checked: listening by ear. The levels and cue presence above are measured, not heard.

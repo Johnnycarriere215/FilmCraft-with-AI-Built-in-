@@ -164,7 +164,7 @@ Note: `sequence.inspect` does not list transitions in this build. Trust the retu
 
 ## Recipe 5 — title overlay from a rendered file, above the picture
 
-The overlay is a normal movie file: Remotion output, PNG still, ProRes 4444 with alpha, or a matte.
+The overlay is a normal movie file: Blood graphics output, PNG still, ProRes 4444 with alpha, or a matte.
 Import it, then place it on V2 at the time it must appear.
 
 ```jsonl

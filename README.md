@@ -25,10 +25,13 @@ One line, in Terminal:
 curl -fsSL https://raw.githubusercontent.com/Johnnycarriere215/FilmCraft-with-AI-Built-in-/main/install.sh | sh
 ```
 
-It uses only the tools every Mac ships with, so nothing has to be installed first. It downloads the
-newest release, puts **FilmCraft.app** into `/Applications` (or `~/Applications` when that folder is
-not writable), clears the macOS download mark and opens the app. The same app runs on Apple silicon
-and on Intel Macs. Run the same line again to update to the newest release.
+It needs nothing installed first: it finds curl, wget or python3, and uses the tools every Mac
+ships with. It downloads the newest release, puts **FilmCraft.app** into `/Applications` (or
+`~/Applications` when that folder is not writable), clears the macOS download mark and opens the
+app. The same app runs on Apple silicon and on Intel Macs. If the newest release has no Mac disk
+image yet, it tries the newest releases that have one. Run the same line again to update.
+
+On Linux the same command runs the Linux installer below (x86_64, no admin rights needed).
 
 If macOS still blocks a downloaded app, open **System Settings > Privacy & Security** and click
 **Open Anyway**, or in Terminal run `xattr -cr /Applications/FilmCraft.app`.
@@ -36,7 +39,7 @@ If macOS still blocks a downloaded app, open **System Settings > Privacy & Secur
 To install a named version:
 
 ```sh
-FILMCRAFT_VERSION=1.0.3 curl -fsSL https://raw.githubusercontent.com/Johnnycarriere215/FilmCraft-with-AI-Built-in-/main/install.sh | sh
+FILMCRAFT_VERSION=1.0.4 curl -fsSL https://raw.githubusercontent.com/Johnnycarriere215/FilmCraft-with-AI-Built-in-/main/install.sh | sh
 ```
 
 You can also open the [releases page](https://github.com/Johnnycarriere215/FilmCraft-with-AI-Built-in-/releases),
@@ -52,7 +55,9 @@ curl -fsSL https://raw.githubusercontent.com/Johnnycarriere215/FilmCraft-with-AI
 
 It needs only what a Linux desktop has (`curl` or `wget`, `tar`, `bash`). No sudo: FilmCraft goes
 into `~/.local`, with its app menu entry and icon. Run the same line again to update. Set
-`FILMCRAFT_PREFIX=/usr/local` with `sudo` to install for all users.
+`FILMCRAFT_PREFIX=/usr/local` with `sudo` to install for all users. The macOS command above also
+works here. If the newest release has no Linux package yet, the installer tries the newest releases
+that have one.
 
 You can also download `filmcraft-0.21.1-linux-x86_64.AppImage` (make it executable and run it) or
 `filmcraft-0.21.1-linux-x86_64.tar.gz` (unpack it and run `bin/filmcraft`) from the

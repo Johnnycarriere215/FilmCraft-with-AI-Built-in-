@@ -12,13 +12,13 @@
       "notes": "The desk itself. Never edit a project file by hand."
     },
     {
-      "id": "remotion",
+      "id": "blood",
       "kind": "graphics",
       "enabled": true,
       "command": "bin/fc gfx render",
       "when": "titles, lower thirds, end cards, callouts, countdowns",
       "outputs": "projects/<slug>/graphics/<name>-<stamp>.mov, transparent",
-      "notes": "The built-in path; no other program needed."
+      "notes": "The built-in path; no other program needed. Rendered by the Blood app in gfx/blood/."
     },
     {
       "id": "blender",
