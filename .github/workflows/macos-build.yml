@@ -46,7 +46,7 @@ jobs:
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 16
       CARGO_PROFILE_RELEASE_LTO: thin
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Find the app source
         id: src
@@ -68,7 +68,7 @@ jobs:
         run: |
           cargo build --release --locked --target ${{ matrix.target }} -p filmcraft -p filmcraft-cli
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: binaries-${{ matrix.target }}
           path: |
@@ -82,7 +82,7 @@ jobs:
     needs: build
     runs-on: macos-14
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Find the app source
         id: src
@@ -90,7 +90,7 @@ jobs:
           if [ -f filmcraft/Cargo.toml ]; then echo "dir=filmcraft" >> "$GITHUB_OUTPUT"
           else echo "dir=." >> "$GITHUB_OUTPUT"; fi
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: binaries-*
           path: ${{ runner.temp }}/binaries
